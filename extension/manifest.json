@@ -1,0 +1,64 @@
+{
+  "manifest_version": 3,
+  "name": "CutPad Meeting Bridge",
+  "version": "1.2.0",
+  "description": "Shows your real Google Meet / Zoom web mic and camera state on the CutPad macropad and lets its keys press the meeting's buttons. Talks only to 127.0.0.1.",
+  "minimum_chrome_version": "116",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "alarms",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:47613/*",
+    "https://meet.google.com/*",
+    "https://*.zoom.us/*",
+    "https://zoom.us/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*"
+      ],
+      "js": [
+        "content/detect.js",
+        "content/actions.js",
+        "content/content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.zoom.us/*",
+        "https://zoom.us/*",
+        "https://app.zoom.us/wc/*",
+        "https://*.zoom.us/wc/*"
+      ],
+      "js": [
+        "content/detect.js",
+        "content/actions.js",
+        "content/content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_title": "CutPad Meeting Bridge",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

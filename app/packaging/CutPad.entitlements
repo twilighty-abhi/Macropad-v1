@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Hardened runtime, not sandboxed. The only exception CutPad needs is sending Apple
+	     Events (browser tab URLs for Dia/Chrome/Safari, user AppleScript actions, Meet tab
+	     control); without it the hardened runtime blocks them before TCC is even asked.
+	     Not needed: audio-input / camera (CutPad only reads and sets CoreAudio and CoreMediaIO
+	     device properties, it never captures), network (the 127.0.0.1 WebSocket server needs
+	     nothing outside the sandbox), serial ports, and screencapture/osascript children
+	     (separate Apple binaries; Screen Recording is a TCC grant, not an entitlement). -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+</dict>
+</plist>

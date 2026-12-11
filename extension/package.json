@@ -1,0 +1,16 @@
+{
+  "name": "cutpad-meeting-bridge-tests",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Dev-only unit tests for the CutPad Meeting Bridge extension. The extension itself has no npm dependencies.",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "devDependencies": {
+    "jsdom": "^31.2.0"
+  }
+}

@@ -1,0 +1,15 @@
+# Normalize text files to LF in the repo and in working trees.
+* text=auto eol=lf
+
+# Binary assets
+*.icns binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.dmg binary
+*.zip binary
+*.mpy binary
+*.bin binary
+*.uf2 binary

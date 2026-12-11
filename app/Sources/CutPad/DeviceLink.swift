@@ -1,0 +1,324 @@
+// Serial link to the pad: connect/reconnect, HELLO, APP heartbeat, line protocol
+// (spec/SPEC.md §3). Higher-level behaviour (binds, meeting pin, RUN) lives in AppModel.
+import AppKit
+import Combine
+import Foundation
+
+enum DeviceEvent: Equatable {
+    case key(Int, down: Bool)
+    case knobTurn(Int)
+    case knobPress(down: Bool)
+}
+
+struct LogEntry: Identifiable, Hashable {
+    enum Kind: UInt8, Hashable { case rx, tx, info, error }
+    let id: Int
+    let date: Date
+    let kind: Kind
+    let text: String
+}
+
+/// Device console (ring buffer of recent traffic). Separate from DeviceLink so appending
+/// a line only re-renders the console view, never the menu bar item or other views.
+@MainActor
+final class DeviceConsole: ObservableObject {
+    static let limit = 300
+    @Published private(set) var entries: [LogEntry] = []
+    @Published private(set) var recentEvents: [String] = []
+    private var nextId = 0
+
+    func append(_ kind: LogEntry.Kind, _ text: String) {
+        nextId += 1
+        if entries.count >= Self.limit { entries.removeFirst(entries.count - Self.limit + 1) }
+        entries.append(LogEntry(id: nextId, date: Date(), kind: kind, text: text))
+    }
+
+    func noteEvent(_ s: String) {
+        if recentEvents.count >= 20 { recentEvents.removeFirst(recentEvents.count - 19) }
+        recentEvents.append(s)
+    }
+
+    func clear() { entries.removeAll() }
+}
+
+/// Just the connection flag, for the menu bar icon (redrawing a status item is costly).
+@MainActor
+final class LinkBadge: ObservableObject {
+    @Published var connected = false
+}
+
+/// Live key/knob state from `EV` lines (changes many times a second while the knob spins),
+/// observed only by the editor's device mockup.
+@MainActor
+final class LiveInput: ObservableObject {
+    @Published var pressedKeys: Set<Int> = []
+    @Published var knobDown = false
+    @Published var knobPosition = 0
+}
+
+@MainActor
+final class DeviceLink: ObservableObject {
+    // Connection
+    @Published private(set) var portOpen = false
+    /// True once the device answered HELLO with `CUTPAD ...`.
+    @Published private(set) var connected = false { didSet { if badge.connected != connected { badge.connected = connected } } }
+    @Published private(set) var portPath: String?
+    @Published private(set) var protocolVersion: String?
+    @Published private(set) var firmwareVersion: String?
+    @Published private(set) var deviceProfileCount: Int?
+    // State reported by the device
+    @Published private(set) var currentProfileId: String?
+    @Published private(set) var currentProfileName: String?
+    @Published private(set) var lastError: String?
+    /// High-frequency state lives in sub-objects so that knob spins and log lines don't
+    /// invalidate views observing the link (menu bar item, menu, sidebar).
+    let console = DeviceConsole()
+    let badge = LinkBadge()
+    let live = LiveInput()
+    var pressedKeys: Set<Int> { live.pressedKeys }
+    var knobDown: Bool { live.knobDown }
+    var knobPosition: Int { live.knobPosition }
+    var recentEvents: [String] { console.recentEvents }
+    var log: [LogEntry] { console.entries }
+    /// CUTPAD_DEBUG=1 mirrors the device log to stderr.
+    static let debugLog = ProcessInfo.processInfo.environment["CUTPAD_DEBUG"] != nil
+    // State we told the device
+    @Published private(set) var frontmostBundleId: String?
+    @Published private(set) var pinnedId: String?
+
+    let events = PassthroughSubject<DeviceEvent, Never>()
+    var onHello: (() -> Void)?
+    var onProfile: ((String) -> Void)?
+    var onRun: ((Action, String) -> Void)?
+
+    static var logLimit: Int { DeviceConsole.limit }
+    let portOverride: String?
+    let heartbeatInterval: TimeInterval
+
+    private var fd: Int32 = -1
+    private var reader: DispatchSourceRead?
+    private var rx = Data()
+    private var readBuf = [UInt8](repeating: 0, count: 1024)
+    private var timer: Timer?
+    private var ticksSinceHello = 0
+    private var lastOpenError: String?
+    private var workspaceObserver: NSObjectProtocol?
+
+    init(portOverride: String? = ProcessInfo.processInfo.environment["CUTPAD_PORT"].flatMap { $0.isEmpty ? nil : $0 },
+         heartbeatInterval: TimeInterval = 2.0) {
+        self.portOverride = portOverride
+        self.heartbeatInterval = heartbeatInterval
+    }
+
+    // MARK: Lifecycle
+
+    func start() {
+        guard timer == nil else { return }
+        if frontmostBundleId == nil { updateFrontmost(NSWorkspace.shared.frontmostApplication) }
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { self?.updateFrontmost(app) }
+        }
+        let t = Timer(timeInterval: heartbeatInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        // Lets the OS coalesce the heartbeat with other wakeups (the pad's `*` allows 6 s).
+        t.tolerance = min(0.3, heartbeatInterval / 4)
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+        connectIfNeeded()
+    }
+
+    func stop() {
+        timer?.invalidate(); timer = nil
+        if let o = workspaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(o) }
+        workspaceObserver = nil
+        close(reason: "stopped")
+    }
+
+    private func tick() {
+        if fd < 0 { connectIfNeeded(); return }
+        if let app = frontmostBundleId { send("APP \(app)", quiet: true) }
+        if !connected {
+            ticksSinceHello += 1
+            if ticksSinceHello >= 3 { ticksSinceHello = 0; send("HELLO") }
+        }
+    }
+
+    private func updateFrontmost(_ app: NSRunningApplication?) {
+        // Ignore ourselves so the pad keeps the profile of the app being edited/used.
+        guard let app, app.processIdentifier != getpid(), let id = app.bundleIdentifier else { return }
+        guard id != frontmostBundleId else { return }
+        frontmostBundleId = id
+        if fd >= 0 { send("APP \(id)") }
+    }
+
+    /// Mostly for tests: pretend this app is frontmost.
+    func setFrontmost(_ bundleId: String) {
+        frontmostBundleId = bundleId
+        if fd >= 0 { send("APP \(bundleId)") }
+    }
+
+    func connectIfNeeded() {
+        guard fd < 0 else { return }
+        guard let path = portOverride ?? SerialPort.findPadPort() else {
+            if portPath != nil { portPath = nil }
+            return
+        }
+        switch SerialPort.openRaw(path) {
+        case .failure(let e):
+            if e.message != lastOpenError { append(.error, e.message) }
+            lastOpenError = e.message
+        case .success(let f):
+            lastOpenError = nil
+            fd = f
+            rx.removeAll()
+            portPath = path
+            portOpen = true
+            let src = DispatchSource.makeReadSource(fileDescriptor: f, queue: .main)
+            src.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.readAvailable() } }
+            src.resume()
+            reader = src
+            append(.info, "Opened \(path)")
+            ticksSinceHello = 0
+            send("HELLO")
+            if let app = frontmostBundleId { send("APP \(app)") }
+        }
+    }
+
+    private func close(reason: String) {
+        reader?.cancel(); reader = nil
+        if fd >= 0 {
+            Darwin.close(fd)
+            append(.info, "Disconnected (\(reason))")
+        }
+        fd = -1
+        if portOpen { portOpen = false }
+        if connected { connected = false }
+        if !live.pressedKeys.isEmpty { live.pressedKeys = [] }
+        if live.knobDown { live.knobDown = false }
+        if pinnedId != nil { pinnedId = nil }
+    }
+
+    // MARK: Sending
+
+    func send(_ line: String, quiet: Bool = false) {
+        guard fd >= 0 else { return }
+        let clean = line.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+        let bytes = Array((clean + "\n").utf8)
+        let n = bytes.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
+        if n < 0 && errno != EAGAIN {
+            close(reason: "write failed: \(String(cString: strerror(errno)))")
+            return
+        }
+        if !quiet { append(.tx, clean) }
+    }
+
+    func selectProfile(_ id: String) { send("PROFILE \(id)") }
+    func pin(_ id: String) { send("PIN \(id)"); if fd >= 0, pinnedId != id { pinnedId = id } }
+    func unpin() { send("UNPIN"); if pinnedId != nil { pinnedId = nil } }
+    func reload() { send("RELOAD") }
+    func toast(_ text: String) { send("TOAST \(text)") }
+    func setLabel(_ slot: Slot, _ text: String) { send("LABEL \(slot.wireName) \(text)") }
+    func setState(_ slot: Slot, _ on: Bool) { send("STATE \(slot.wireName) \(on ? 1 : 0)") }
+    /// §7: `VALUE <0-100|-> <text>`, or bare `VALUE` (nil) to clear.
+    func setValue(_ line: String?) { send(line.map { "VALUE \($0)" } ?? "VALUE") }
+
+    // MARK: Receiving
+
+    private func readAvailable() {
+        guard fd >= 0 else { return }
+        let n = readBuf.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+        if n <= 0 {
+            if n == 0 || (errno != EAGAIN && errno != EINTR) {
+                close(reason: n == 0 ? "port closed" : String(cString: strerror(errno)))
+            }
+            return
+        }
+        rx.append(contentsOf: readBuf[0..<n])
+        while let nl = rx.firstIndex(of: 0x0A) {
+            let line = String(decoding: rx[rx.startIndex..<nl], as: UTF8.self)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+            rx.removeSubrange(rx.startIndex...nl)
+            if !line.isEmpty { handle(line) }
+        }
+        if rx.count > 64 * 1024 { rx.removeAll() }   // garbage guard
+    }
+
+    /// Parses one device→host line. Internal for tests.
+    func handle(_ line: String) {
+        let parts = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
+        let cmd = String(parts[0])
+        let rest = parts.count > 1 ? String(parts[1]) : ""
+        switch cmd {
+        case "CUTPAD":
+            append(.rx, line)
+            let f = rest.split(separator: " ").map(String.init)
+            let pv = f.first, fw = f.count > 1 ? f[1] : nil, n = f.count > 2 ? Int(f[2]) : nil
+            if protocolVersion != pv { protocolVersion = pv }
+            if firmwareVersion != fw { firmwareVersion = fw }
+            if deviceProfileCount != n { deviceProfileCount = n }
+            if !connected { connected = true }
+            if pinnedId != nil { pinnedId = nil }
+            onHello?()
+        case "PROFILE":
+            append(.rx, line)
+            let f = rest.split(separator: " ", maxSplits: 1).map(String.init)
+            guard let id = f.first else { return }
+            if !connected { connected = true }
+            let name = f.count > 1 ? f[1] : id
+            if currentProfileId != id { currentProfileId = id }
+            if currentProfileName != name { currentProfileName = name }
+            if !live.pressedKeys.isEmpty { live.pressedKeys = [] }
+            onProfile?(id)
+        case "RUN":
+            append(.rx, line)
+            do {
+                let a = try JSONDecoder().decode(Action.self, from: Data(rest.utf8))
+                onRun?(a, rest)
+            } catch {
+                append(.error, "Bad RUN payload: \(error.localizedDescription)")
+            }
+        case "EV":
+            append(.rx, line)
+            handleEvent(rest)
+        case "ERR":
+            append(.error, line)
+            if lastError != rest { lastError = rest }
+        default:
+            append(.rx, line)   // unknown lines ignored (but visible in the console)
+        }
+    }
+
+    private func handleEvent(_ s: String) {
+        let f = s.split(separator: " ").map(String.init)
+        guard f.count >= 2 else { return }
+        console.noteEvent(s)
+        if f[0] == "KEY", f.count >= 3, let n = Int(f[1]), (0..<6).contains(n) {
+            let down = f[2] == "DOWN"
+            if down { live.pressedKeys.insert(n) } else { live.pressedKeys.remove(n) }
+            events.send(.key(n, down: down))
+        } else if f[0] == "KNOB" {
+            switch f[1] {
+            case "DOWN": live.knobDown = true; events.send(.knobPress(down: true))
+            case "UP": live.knobDown = false; events.send(.knobPress(down: false))
+            default:
+                if let d = Int(f[1].hasPrefix("+") ? String(f[1].dropFirst()) : f[1]) {
+                    live.knobPosition += d
+                    events.send(.knobTurn(d))
+                }
+            }
+        }
+    }
+
+    func append(_ kind: LogEntry.Kind, _ text: String) {
+        console.append(kind, text)
+        if Self.debugLog {
+            FileHandle.standardError.write(Data("[\(kind)] \(text)\n".utf8))
+        }
+    }
+
+    func clearLog() { console.clear() }
+}

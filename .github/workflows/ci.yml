@@ -1,0 +1,167 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS app + CLI
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      CI: "true"
+      # No certificate on CI: sign ad-hoc.
+      CUTPAD_SIGN_IDENTITY: "-"
+    steps:
+      - uses: actions/checkout@v4
+
+      # The package needs a recent Swift (tools 5.10, macOS 14 APIs; developed with Swift 6.4).
+      # Use the newest stable Xcode on the runner (a prerelease only if there's no stable one).
+      - name: Select newest Xcode
+        run: |
+          echo "Installed Xcodes:"
+          printf '  %s\n' /Applications/Xcode*.app
+          stable=(); all=()
+          for x in /Applications/Xcode_*.app; do
+            [ -d "$x" ] || continue
+            all+=("$x")
+            case "$x" in *[Bb]eta*|*[Rr]elease_[Cc]andidate*|*_RC*) ;; *) stable+=("$x") ;; esac
+          done
+          newest="$(printf '%s\n' "${stable[@]}" | sort -V | tail -1)"
+          [ -n "$newest" ] || newest="$(printf '%s\n' "${all[@]}" | sort -V | tail -1)"
+          [ -n "$newest" ] || newest="/Applications/Xcode.app"
+          echo "Selecting $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Check shell script syntax
+        run: |
+          for f in app/build_app.sh app/packaging/*.sh; do zsh -n "$f"; done
+
+      - name: Build app (debug)
+        working-directory: app
+        run: swift build --scratch-path .build-ci
+
+      - name: Self-test
+        working-directory: app
+        timeout-minutes: 10
+        env:
+          CUTPAD_SPEC_DEFAULT: ../spec/profiles.default.json
+        run: .build-ci/debug/CutPad --selftest
+
+      - name: Build CLI (release)
+        run: swift build -c release --package-path cli --scratch-path cli/.build-ci
+
+      - name: CLI smoke test
+        run: cli/.build-ci/release/cutpad --help
+
+      - name: Build CutPad.app (ad-hoc signed)
+        run: ./app/build_app.sh
+
+      - name: Verify bundle
+        run: |
+          codesign --verify --deep --strict --verbose=2 app/build/CutPad.app
+          plutil -lint app/build/CutPad.app/Contents/Info.plist
+          test -x app/build/CutPad.app/Contents/Helpers/cutpad
+          test -f app/build/CutPad.app/Contents/Resources/profiles.default.json
+          test -f app/build/CutPad.app/Contents/Resources/extension/manifest.json
+          test ! -e app/build/CutPad.app/Contents/Resources/extension/tests
+
+      - name: Zip CutPad.app
+        run: ditto -c -k --keepParent app/build/CutPad.app app/build/CutPad-macOS.zip
+
+      - name: Build DMG
+        # hdiutil is occasionally flaky on hosted runners ("Resource busy"); retry once.
+        run: ./app/packaging/make_dmg.sh || (sleep 10 && ./app/packaging/make_dmg.sh)
+
+      - name: Upload CutPad.app
+        uses: actions/upload-artifact@v4
+        with:
+          name: CutPad-macOS
+          path: app/build/CutPad-macOS.zip
+          if-no-files-found: error
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: CutPad-dmg
+          path: app/build/CutPad-*.dmg
+          if-no-files-found: error
+
+  firmware:
+    name: Firmware + default profiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python syntax (CircuitPython is a subset)
+        run: |
+          python3 --version
+          python3 -m py_compile firmware/*.py backup/*.py
+
+      - name: Regenerate default profiles
+        run: python3 spec/make_defaults.py
+
+      - name: Defaults are in sync
+        run: |
+          git diff --exit-code -- spec/profiles.default.json firmware/profiles.json || {
+            echo "::error::spec/profiles.default.json or firmware/profiles.json is out of date; run python3 spec/make_defaults.py and commit the result"
+            exit 1
+          }
+          cmp spec/profiles.default.json app/Sources/CutPad/Resources/profiles.default.json || {
+            echo "::error::app/Sources/CutPad/Resources/profiles.default.json differs from spec/profiles.default.json; copy it over (app/build_app.sh does this)"
+            exit 1
+          }
+
+  extension:
+    name: Browser extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Validate manifest.json
+        shell: python3 {0}
+        run: |
+          import json, os, sys
+          m = json.load(open("manifest.json"))
+          assert m.get("manifest_version") == 3, "manifest_version must be 3"
+          files = [m["background"]["service_worker"], m["action"]["default_popup"]]
+          files += [f for cs in m.get("content_scripts", []) for f in cs.get("js", []) + cs.get("css", [])]
+          files += list(m.get("icons", {}).values()) + list(m["action"].get("default_icon", {}).values())
+          missing = [f for f in files if not os.path.isfile(f)]
+          if missing:
+              sys.exit(f"manifest.json references missing files: {missing}")
+          print(f"manifest.json OK: {m['name']} {m['version']}, {len(set(files))} files referenced")
+
+      - name: Install dev dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test

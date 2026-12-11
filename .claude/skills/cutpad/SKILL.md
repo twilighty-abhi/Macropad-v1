@@ -1,0 +1,31 @@
+---
+name: cutpad
+description: Configure the CutPad macropad (6 keys + knob + OLED) through CutPad.app with the `cutpad` CLI. Use when the user asks to set up, remap or inspect the macropad, CutPad, a pad key, the knob, a pad profile, or to make a key open an app, run a shortcut, type text or control media.
+---
+
+# Configure CutPad with `cutpad`
+
+The `cutpad` CLI edits profiles in the running CutPad.app (it launches the app if needed). Changes save and sync
+to the pad automatically. Read `AGENTS.md` at the repo root for concepts, recipes and the full reference.
+If `cutpad` isn't on PATH, use `cli/.build/debug/cutpad` (build with `cd cli && swift build`) or
+`/Applications/CutPad.app/Contents/Helpers/cutpad`. If the `cutpad_*` MCP tools are available, they do the same.
+
+## Steps
+
+1. `cutpad status`, then `cutpad profiles`, to see the app, the pad and the profile ids.
+2. `cutpad profile show <id>` before changing anything. Keys are slots 1-6 (`1 2 3` / `4 5 6`) plus `knob`.
+3. Make the change, one slot per command:
+   - `cutpad key set <profile> <1-6> --shortcut "cmd+shift+4" | --open-app <App> | --open-url <url> | --media play_pause | --text "…" | --preset <id> [--label L] [--toast T]`
+   - `cutpad knob set <profile> --preset knob.volume` or `--left SPEC --right SPEC --press SPEC --label L`
+   - New profile: `cutpad profile create <NAME> [--app <App>] [--template template.generic-app]`
+4. `cutpad validate` must show no errors. Then tell the user what changed and that `cutpad undo` reverts it.
+
+Find things instead of guessing: `cutpad presets <words>` (library actions, knob presets, templates) and
+`cutpad apps <name>` (bundle IDs). Every command has `--help` with examples; add `--json` to parse output.
+
+## Rules
+
+- Labels ≤6 chars, toasts ≤10, knob label ≤7, profile names ≤10; uppercase ASCII.
+- Don't overwrite keys the user didn't mention; pick an empty slot or ask.
+- Add `--shell` or `--applescript` actions only when the user asked for them, and show the command.
+- Never touch `~/Library/Application Support/CutPad/` files directly; always go through `cutpad`.

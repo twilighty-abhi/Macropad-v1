@@ -1,0 +1,124 @@
+// Schema validation for profiles.json (spec/SPEC.md §2), surfaced in the editor.
+import Foundation
+import CutPadSystem
+
+struct Issue: Identifiable, Hashable {
+    enum Severity: Hashable { case error, warning }
+    var id: String { "\(profileUID?.uuidString ?? "-")|\(slot.map { "\($0)" } ?? "-")|\(message)" }
+    let severity: Severity
+    let message: String
+    var profileUID: UUID? = nil
+    var slot: Slot? = nil
+}
+
+enum Limits {
+    static let keyLabel = 6
+    static let toast = 10
+    static let profileName = 10
+    static let knobLabel = 7
+    static let profileId = 24
+    static let holdName = 10
+}
+
+enum Validator {
+    static let modifierAliases: Set<String> = ["CMD", "OPT", "SHIFT", "CTRL", "GUI", "ALT", "COMMAND", "OPTION", "CONTROL"]
+
+    static func isValidId(_ s: String) -> Bool {
+        !s.isEmpty && s.count <= Limits.profileId &&
+            s.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
+    }
+
+    static func validate(_ doc: ProfilesDoc) -> [Issue] {
+        var out: [Issue] = []
+        let ids = Set(doc.profiles.map(\.id))
+        if doc.profiles.isEmpty { out.append(Issue(severity: .error, message: "There must be at least one profile.")) }
+
+        var seen: [String: Int] = [:]
+        for p in doc.profiles { seen[p.id, default: 0] += 1 }
+
+        let knownKeys = Set(KeyNames.allKeyNames).union(modifierAliases)
+        let checkKeyNames = KeyNames.allKeyNames.count > 20   // skip while CutPadSystem is stubbed
+        let media = Set(KeyNames.mediaCodes)
+        let checkMedia = media.count > 3
+
+        for p in doc.profiles {
+            func err(_ m: String, _ slot: Slot? = nil) { out.append(Issue(severity: .error, message: m, profileUID: p.uid, slot: slot)) }
+            func warn(_ m: String, _ slot: Slot? = nil) { out.append(Issue(severity: .warning, message: m, profileUID: p.uid, slot: slot)) }
+            let tag = p.name.isEmpty ? p.id : p.name
+
+            if !isValidId(p.id) { err("\(tag): id “\(p.id)” must be 1–24 chars of a–z, 0–9, -") }
+            if (seen[p.id] ?? 0) > 1 { err("\(tag): id “\(p.id)” is used by more than one profile") }
+            if p.name.isEmpty { err("\(p.id): name is empty") }
+            if p.name.count > Limits.profileName { err("\(tag): name is longer than \(Limits.profileName) chars") }
+            if hexColor(p.color) == nil { err("\(tag): colour “\(p.color)” is not #RRGGBB") }
+            if p.keys.count != 6 { err("\(tag): must have exactly 6 keys (has \(p.keys.count))") }
+            if p.knob.label.count > Limits.knobLabel { err("\(tag): knob label is longer than \(Limits.knobLabel) chars", .knob) }
+
+            func checkAction(_ a: Action?, _ where_: String, _ slot: Slot?) {
+                guard let a else { return }
+                switch a {
+                case .keys(let ks):
+                    if ks.isEmpty { warn("\(tag) \(where_): shortcut is empty", slot) }
+                    if checkKeyNames {
+                        for k in ks where !knownKeys.contains(k) { err("\(tag) \(where_): unknown key name \(k)", slot) }
+                    }
+                case .media(let m):
+                    if checkMedia && !media.contains(m) { err("\(tag) \(where_): unknown media code \(m)", slot) }
+                case .text(let t):
+                    if t.unicodeScalars.contains(where: { !$0.isASCII }) { warn("\(tag) \(where_): text has non-ASCII characters (device types US ASCII only)", slot) }
+                case .profile(let to):
+                    if to != "next" && to != "prev" && !ids.contains(to) { err("\(tag) \(where_): switches to unknown profile “\(to)”", slot) }
+                case .multi(let steps, _):
+                    for (i, s) in steps.enumerated() { checkAction(s, "\(where_) step \(i + 1)", slot) }
+                case .host(let h, let arg):
+                    if h.isEmpty { err("\(tag) \(where_): Mac action not chosen", slot) }
+                    if let entry = HostActionRunner.catalog.first(where: { $0.id == h }) {
+                        if entry.needsArg, (arg ?? "").isEmpty { warn("\(tag) \(where_): \(entry.title) needs a value", slot) }
+                    } else if !h.isEmpty {
+                        warn("\(tag) \(where_): unknown Mac action “\(h)”", slot)
+                    }
+                case .unknown: warn("\(tag) \(where_): unknown action type (kept as-is)", slot)
+                case .none, .shuttle: break
+                }
+            }
+
+            checkAction(p.onEnter, "on enter", nil)
+            checkAction(p.knob.turn.left, "knob left", .knob)
+            checkAction(p.knob.turn.right, "knob right", .knob)
+            checkAction(p.knob.turn.fastLeft, "knob fast left", .knob)
+            checkAction(p.knob.turn.fastRight, "knob fast right", .knob)
+            checkAction(p.knob.press, "knob press", .knob)
+
+            for (i, k) in p.keys.enumerated() {
+                let s = Slot.key(i), n = "B\(i + 1)"
+                if k.label.count > Limits.keyLabel { err("\(tag) \(n): label is longer than \(Limits.keyLabel) chars", s) }
+                if k.toast.count > Limits.toast { err("\(tag) \(n): toast is longer than \(Limits.toast) chars", s) }
+                if let b = k.bind, Bind(rawValue: b) == nil { err("\(tag) \(n): unknown bind “\(b)”", s) }
+                checkAction(k.tap, "\(n) tap", s)
+                if let h = k.hold {
+                    if h.name.count > Limits.holdName { warn("\(tag) \(n): hold name is longer than \(Limits.holdName) chars", s) }
+                    checkAction(h.left, "\(n) hold left", s)
+                    checkAction(h.right, "\(n) hold right", s)
+                }
+            }
+        }
+
+        let s = doc.settings
+        if !ids.contains(s.fallbackProfile) { out.append(Issue(severity: .error, message: "Settings: fallback profile “\(s.fallbackProfile)” doesn't exist")) }
+        if !ids.contains(s.meetingDefault) { out.append(Issue(severity: .warning, message: "Settings: default meeting profile “\(s.meetingDefault)” doesn't exist")) }
+        for (host, pid) in s.meetingUrls.sorted(by: { $0.key < $1.key }) where !ids.contains(pid) {
+            out.append(Issue(severity: .warning, message: "Settings: meeting URL \(host) → unknown profile “\(pid)”"))
+        }
+        if !(0...1).contains(s.brightness) { out.append(Issue(severity: .error, message: "Settings: brightness must be 0…1")) }
+        return out
+    }
+}
+
+/// "#RRGGBB" -> (r,g,b) 0...1
+func hexColor(_ s: String) -> (Double, Double, Double)? {
+    var h = s.trimmingCharacters(in: .whitespaces)
+    guard h.hasPrefix("#") else { return nil }
+    h.removeFirst()
+    guard h.count == 6, let v = UInt32(h, radix: 16) else { return nil }
+    return (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)
+}

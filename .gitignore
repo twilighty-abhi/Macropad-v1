@@ -1,0 +1,38 @@
+# macOS
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+Icon?
+.Spotlight-V100
+.Trashes
+
+# SwiftPM / Xcode
+.build/
+.build-*/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+DerivedData/
+*.o
+
+# App build output (app/build_app.sh, app/packaging/make_dmg.sh)
+app/build/
+*.dmg
+*.dSYM/
+*.dSYM.zip
+
+# Node (extension dev tests only; package-lock.json IS committed)
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
