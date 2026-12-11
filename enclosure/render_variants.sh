@@ -1,0 +1,18 @@
+#!/bin/sh
+# Renders the design variants in renders/variants/. Each line is a set of overrides for cutpad_case.scad.
+cd "$(dirname "$0")" && mkdir -p renders/variants
+render() {
+  name=$1; shift
+  openscad --backend manifold -D 'part="preview"' "$@" --camera=0,40,20,55,0,20,280 --imgsize=1000,800 \
+    --colorscheme=Tomorrow -o "renders/variants/$name.png" cutpad_case.scad
+}
+# 4. Landscape: knob + screen stacked on the left, keys on the right; wide and shallow
+render landscape -D 'top_style="floating"' -D plate_w=130 -D plate_d=80 -D sw_center_x=22 -D sw_center_y=0 \
+  -D enc_x=-38 -D enc_y=-14 -D oled_x=-38 -D oled_y=21 -D tilt=10 -D 'top_color="#e9e4da"' -D 'shell_color="#3d4a3f"'
+# 5. Soft: big corner radius and a rounded-over edge, floating keys
+render soft -D 'top_style="floating"' -D corner_r=18 -D edge_r=4 -D mag_inset=11 -D 'top_color="#f2f2f0"' -D 'shell_color="#f2f2f0"'
+# 6. Steep compact: 20 degree tilt, lower front, tight 19.05 pitch, deck style
+render steep -D 'top_style="deck"' -D tilt=20 -D front_h=10 -D plate_d=92 -D sw_pitch=19.05 -D sw_center_y=-16 \
+  -D enc_y=24 -D oled_y=24 -D 'top_color="#2b2d31"' -D 'shell_color="#d9822b"'
+# 7. Divided: well style with a groove separating the control row from the keys, two-tone
+render divided -D 'top_style="well"' -D divider=true -D edge_r=2.5 -D 'top_color="#1f3b5c"' -D 'shell_color="#c9ccd3"'

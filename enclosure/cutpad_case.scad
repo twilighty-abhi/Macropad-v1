@@ -28,6 +28,10 @@ cut_x = 21;        // section position for "cutaway"
 top_style   = "well"; // [well, floating, deck]
 deck_depth  = 2.5;    // deck style: how far the deck sits below the rim
 deck_rim    = 5;      // deck style: rim width
+edge_r      = 1;      // top edge: 1 = small chamfer, bigger = rounded over (soft look)
+divider     = false;  // engraved line between the keys and the knob/screen row
+top_color   = "#c9ccd3";  // preview colours only
+shell_color = "#5a5f6a";
 
 /* [Overall] */
 tilt        = 12;     // faceplate angle toward the user, degrees
@@ -45,6 +49,7 @@ sw_hole     = 14.1;   // MX cutout (reference 14.1)
 sw_pitch    = 19.2;   // centre-to-centre (reference 19.2)
 sw_cols     = 3;
 sw_rows     = 2;
+sw_center_x = 0;      // plate-space X of the switch block centre
 sw_center_y = -19;    // plate-space Y of the switch block centre
 well_margin = 3;      // keycap well margin around the 19.2 grid
 
@@ -105,7 +110,7 @@ mag_pos = [for (sx = [-1, 1], sy = [-1, 1])
 // plate-space Z of the faceplate surface the screen is flush with, and of the switch/encoder plates
 surf_z    = top_style == "deck" ? top_t - deck_depth : top_t;
 sw_plate_z = top_style == "floating" ? top_t - skin : 0;   // bottom face of the switch plate
-function sw_pos(c, r) = [(c - (sw_cols - 1) / 2) * sw_pitch,
+function sw_pos(c, r) = [sw_center_x + (c - (sw_cols - 1) / 2) * sw_pitch,
                          sw_center_y + (r - (sw_rows - 1) / 2) * sw_pitch];
 
 // Map plate space into world space: tilt about the front edge, which sits at (y=0, z=front_h).
@@ -118,10 +123,21 @@ module rrect(w, d, r) { offset(r) offset(-r) square([w, d], center = true); }
 // ---------------------------------------------------------------- faceplate
 module top_part() {
     difference() {
-        // body with a 1 mm chamfer round the top edge
-        hull() {
+        // body with a chamfered (edge_r = 1) or rounded-over top edge
+        if (edge_r <= 1) hull() {
             linear_extrude(top_t - 1) rrect(plate_w, plate_d, corner_r);
             translate([0, 0, top_t - 1]) linear_extrude(1) rrect(plate_w - 2, plate_d - 2, corner_r - 1);
+        } else hull() {
+            linear_extrude(top_t - edge_r) rrect(plate_w, plate_d, corner_r);
+            for (a = [0 : 15 : 90]) {
+                inset = edge_r * (1 - cos(a));
+                translate([0, 0, top_t - edge_r + edge_r * sin(a) - 0.01]) linear_extrude(0.01)
+                    rrect(plate_w - 2 * inset, plate_d - 2 * inset, max(0.5, corner_r - inset));
+            }
+        }
+        if (divider) {
+            dy = sw_center_y + key_well_d / 2 + 3;
+            translate([0, dy, top_t - 0.8]) linear_extrude(1) square([plate_w - 2 * 10, 1.2], center = true);
         }
         // deck style: recess everything inside the rim
         if (top_style == "deck")
@@ -129,14 +145,14 @@ module top_part() {
                 rrect(plate_w - 2 * deck_rim, plate_d - 2 * deck_rim, max(1, corner_r - deck_rim));
         if (top_style == "floating") {
             // switch block: hollow from below, leaving a 1.5 mm plate at the top surface
-            translate([0, sw_center_y, -eps]) linear_extrude(sw_plate_z + eps)
+            translate([sw_center_x, sw_center_y, -eps]) linear_extrude(sw_plate_z + eps)
                 rrect(key_well_w, key_well_d, 2);
             // encoder body pocket from below, bushing goes through a 1.5 mm skin
             translate([enc_x, enc_y, -eps]) linear_extrude(top_t - skin + eps)
                 rrect(16, 16, 1.5);
         } else {
             // keycap well over the switch block (switch plate at the bottom)
-            translate([0, sw_center_y, skin]) linear_extrude(top_t) rrect(key_well_w, key_well_d, 2);
+            translate([sw_center_x, sw_center_y, skin]) linear_extrude(top_t) rrect(key_well_w, key_well_d, 2);
             // knob well
             translate([enc_x, enc_y, skin]) cylinder(d = knob_well_d, h = top_t);
         }
@@ -282,22 +298,22 @@ else if (part == "parts") {   // all printable parts laid out
 else if (part == "bottom") bottom_part();
 else if (part == "knob") translate([0, 0, knob_h]) rotate([180, 0, 0]) knob();
 else if (part == "exploded") {
-    color("#5a5f6a") bottom_part();
-    color("#c9ccd3") translate([0, 0, 35]) on_plate() top_part();
+    color(shell_color) bottom_part();
+    color(top_color) translate([0, 0, 35]) on_plate() top_part();
     translate([0, 0, 35]) dummies(xiao = false);
     dummies(plate = false);
 } else if (part == "cutaway") {
     // Section at X = cut_x to check internal clearances.
     difference() {
         union() {
-            color("#5a5f6a") bottom_part();
-            color("#c9ccd3") on_plate() top_part();
+            color(shell_color) bottom_part();
+            color(top_color) on_plate() top_part();
             dummies();
         }
         translate([cut_x, -50, -10]) cube([200, 300, 200]);
     }
 } else {
-    color("#5a5f6a") bottom_part();
-    color("#c9ccd3", 0.95) on_plate() top_part();
+    color(shell_color) bottom_part();
+    color(top_color, 0.95) on_plate() top_part();
     dummies();
 }
