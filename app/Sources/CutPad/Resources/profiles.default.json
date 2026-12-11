@@ -5,6 +5,7 @@
   "fastSpinMs": 35,
   "knobTapMs": 450,
   "doubleTapMs": 300,
+  "pickerMode": "smart",
   "fallbackProfile": "desktop",
   "autoMeeting": true,
   "meetingUrls": {
@@ -2145,6 +2146,2361 @@
      "bind": null
     }
    ]
+  },
+  {
+   "id": "final-cut",
+   "name": "FCP",
+   "apps": [
+    "com.apple.FinalCut"
+   ],
+   "color": "#7A3CFF",
+   "onEnter": null,
+   "knob": {
+    "label": "JOG",
+    "turn": {
+     "left": {
+      "type": "keys",
+      "keys": [
+       "LEFT_ARROW"
+      ]
+     },
+     "right": {
+      "type": "keys",
+      "keys": [
+       "RIGHT_ARROW"
+      ]
+     },
+     "fastLeft": {
+      "type": "keys",
+      "keys": [
+       "SHIFT",
+       "LEFT_ARROW"
+      ]
+     },
+     "fastRight": {
+      "type": "keys",
+      "keys": [
+       "SHIFT",
+       "RIGHT_ARROW"
+      ]
+     }
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "SPACE"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "<TRIM",
+     "toast": "TRIM START",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "OPT",
+       "LEFT_BRACKET"
+      ]
+     },
+     "hold": {
+      "name": "EDITS",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "UP_ARROW"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "DOWN_ARROW"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "CUT",
+     "toast": "BLADE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "B"
+      ]
+     },
+     "hold": {
+      "name": "NUDGE",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "COMMA"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "PERIOD"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "TRIM>",
+     "toast": "TRIM END",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "OPT",
+       "RIGHT_BRACKET"
+      ]
+     },
+     "hold": {
+      "name": "ZOOM",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "MINUS"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "EQUALS"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "MARK",
+     "toast": "MARKER",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "M"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "UNDO",
+     "toast": "UNDO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "Z"
+      ]
+     },
+     "hold": {
+      "name": "HISTORY",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "Z"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "SHIFT",
+        "Z"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "DEL",
+     "toast": "RIPPLE DEL",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "BACKSPACE"
+      ]
+     },
+     "hold": {
+      "name": "SHUTTLE",
+      "left": {
+       "type": "shuttle",
+       "step": -1
+      },
+      "right": {
+       "type": "shuttle",
+       "step": 1
+      }
+     },
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "premiere",
+   "name": "PREMIERE",
+   "apps": [
+    "com.adobe.PremierePro"
+   ],
+   "color": "#9999FF",
+   "onEnter": null,
+   "knob": {
+    "label": "JOG",
+    "turn": {
+     "left": {
+      "type": "keys",
+      "keys": [
+       "LEFT_ARROW"
+      ]
+     },
+     "right": {
+      "type": "keys",
+      "keys": [
+       "RIGHT_ARROW"
+      ]
+     },
+     "fastLeft": {
+      "type": "keys",
+      "keys": [
+       "SHIFT",
+       "LEFT_ARROW"
+      ]
+     },
+     "fastRight": {
+      "type": "keys",
+      "keys": [
+       "SHIFT",
+       "RIGHT_ARROW"
+      ]
+     }
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "SPACE"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "<TRIM",
+     "toast": "RIPPLE Q",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "Q"
+      ]
+     },
+     "hold": {
+      "name": "EDITS",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "UP_ARROW"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "DOWN_ARROW"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "CUT",
+     "toast": "ADD EDIT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "K"
+      ]
+     },
+     "hold": {
+      "name": "SHUTTLE",
+      "left": {
+       "type": "shuttle",
+       "step": -1
+      },
+      "right": {
+       "type": "shuttle",
+       "step": 1
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "TRIM>",
+     "toast": "RIPPLE W",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "W"
+      ]
+     },
+     "hold": {
+      "name": "ZOOM",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "MINUS"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "EQUALS"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "IN",
+     "toast": "MARK IN",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "I"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "OUT",
+     "toast": "MARK OUT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "O"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "UNDO",
+     "toast": "UNDO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "Z"
+      ]
+     },
+     "hold": {
+      "name": "HISTORY",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "Z"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "SHIFT",
+        "Z"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "lightroom",
+   "name": "LIGHTROOM",
+   "apps": [
+    "com.adobe.LightroomClassic"
+   ],
+   "color": "#4FC3F7",
+   "onEnter": null,
+   "knob": {
+    "label": "PHOTOS",
+    "turn": {
+     "left": {
+      "type": "keys",
+      "keys": [
+       "LEFT_ARROW"
+      ]
+     },
+     "right": {
+      "type": "keys",
+      "keys": [
+       "RIGHT_ARROW"
+      ]
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "E"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "PICK",
+     "toast": "PICK",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "P"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "REJECT",
+     "toast": "REJECT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "X"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "UNFLAG",
+     "toast": "UNFLAG",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "U"
+      ]
+     },
+     "hold": {
+      "name": "RATING",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "LEFT_BRACKET"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "RIGHT_BRACKET"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "COPY",
+     "toast": "COPY SET",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "C"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "PASTE",
+     "toast": "PASTE SET",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "V"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "B/A",
+     "toast": "BEFORE/AFT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "BACKSLASH"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "photoshop",
+   "name": "PHOTOSHOP",
+   "apps": [
+    "com.adobe.Photoshop"
+   ],
+   "color": "#31A8FF",
+   "onEnter": null,
+   "knob": {
+    "label": "ZOOM",
+    "turn": {
+     "left": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "MINUS"
+      ]
+     },
+     "right": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "EQUALS"
+      ]
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "CMD",
+      "ZERO"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "BRUSH",
+     "toast": "BRUSH",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "B"
+      ]
+     },
+     "hold": {
+      "name": "SIZE",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "LEFT_BRACKET"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "RIGHT_BRACKET"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "ERASE",
+     "toast": "ERASER",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "E"
+      ]
+     },
+     "hold": {
+      "name": "SIZE",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "LEFT_BRACKET"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "RIGHT_BRACKET"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "MOVE",
+     "toast": "MOVE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "V"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "SWAP",
+     "toast": "SWAP COLOR",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "X"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "DUPE",
+     "toast": "DUP LAYER",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "J"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "UNDO",
+     "toast": "UNDO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "Z"
+      ]
+     },
+     "hold": {
+      "name": "HISTORY",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "Z"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "SHIFT",
+        "Z"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "logic",
+   "name": "LOGIC",
+   "apps": [
+    "com.apple.logic10",
+    "com.apple.garageband10"
+   ],
+   "color": "#A0A0A0",
+   "onEnter": null,
+   "knob": {
+    "label": "BARS",
+    "turn": {
+     "left": {
+      "type": "keys",
+      "keys": [
+       "COMMA"
+      ]
+     },
+     "right": {
+      "type": "keys",
+      "keys": [
+       "PERIOD"
+      ]
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "SPACE"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "REC",
+     "toast": "RECORD",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "R"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "SPLIT",
+     "toast": "SPLIT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "T"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "CYCLE",
+     "toast": "CYCLE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "C"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "CLICK",
+     "toast": "METRONOME",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "K"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "START",
+     "toast": "TO START",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "ENTER"
+      ]
+     },
+     "hold": {
+      "name": "ZOOM",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "LEFT_ARROW"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "RIGHT_ARROW"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "UNDO",
+     "toast": "UNDO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "Z"
+      ]
+     },
+     "hold": {
+      "name": "HISTORY",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "Z"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "SHIFT",
+        "Z"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "ableton",
+   "name": "ABLETON",
+   "apps": [
+    "com.ableton.live"
+   ],
+   "color": "#FF764D",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "SPACE"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "VIEW",
+     "toast": "SESSN/ARR",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "TAB"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "REC",
+     "toast": "RECORD",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "F9"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "SPLIT",
+     "toast": "SPLIT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "E"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "DUPE",
+     "toast": "DUPLICATE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "D"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "LOOP",
+     "toast": "LOOP SEL",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "L"
+      ]
+     },
+     "hold": {
+      "name": "ZOOM",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "MINUS"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "EQUALS"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "UNDO",
+     "toast": "UNDO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "Z"
+      ]
+     },
+     "hold": {
+      "name": "HISTORY",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "Z"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "SHIFT",
+        "Z"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "keynote",
+   "name": "KEYNOTE",
+   "apps": [
+    "com.apple.iWork.Keynote",
+    "com.apple.Keynote"
+   ],
+   "color": "#0A84FF",
+   "onEnter": null,
+   "knob": {
+    "label": "SLIDES",
+    "turn": {
+     "left": {
+      "type": "keys",
+      "keys": [
+       "LEFT_ARROW"
+      ]
+     },
+     "right": {
+      "type": "keys",
+      "keys": [
+       "RIGHT_ARROW"
+      ]
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "B"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "PLAY",
+     "toast": "PLAY",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "OPT",
+       "CMD",
+       "P"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "PREV",
+     "toast": "PREV",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "LEFT_ARROW"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "NEXT",
+     "toast": "NEXT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "RIGHT_ARROW"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "FIRST",
+     "toast": "FIRST",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "HOME"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "BLACK",
+     "toast": "BLACK",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "B"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "EXIT",
+     "toast": "EXIT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "ESCAPE"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "slack",
+   "name": "SLACK",
+   "apps": [
+    "com.tinyspeck.slackmacgap"
+   ],
+   "color": "#4A154B",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "host",
+     "action": "mic_toggle"
+    }
+   },
+   "keys": [
+    {
+     "label": "JUMP",
+     "toast": "JUMP TO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "K"
+      ]
+     },
+     "hold": {
+      "name": "CHANNEL",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "OPT",
+        "UP_ARROW"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "OPT",
+        "DOWN_ARROW"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "UNREAD",
+     "toast": "ALL UNREAD",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "A"
+      ]
+     },
+     "hold": {
+      "name": "UNREAD",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "OPT",
+        "SHIFT",
+        "UP_ARROW"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "OPT",
+        "SHIFT",
+        "DOWN_ARROW"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "THREAD",
+     "toast": "THREADS",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "T"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "DMS",
+     "toast": "DMS",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "K"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "HUDDLE",
+     "toast": "HUDDLE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "H"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "READ",
+     "toast": "MARK READ",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "ESCAPE"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "discord",
+   "name": "DISCORD",
+   "apps": [
+    "com.hnc.Discord"
+   ],
+   "color": "#5865F2",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "CMD",
+      "SHIFT",
+      "M"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "MUTE",
+     "toast": "MUTE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "M"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "DEAFEN",
+     "toast": "DEAFEN",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "D"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "JUMP",
+     "toast": "SWITCHER",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "K"
+      ]
+     },
+     "hold": {
+      "name": "CHANNEL",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "OPT",
+        "UP_ARROW"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "OPT",
+        "DOWN_ARROW"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "READ",
+     "toast": "MARK READ",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "ESCAPE"
+      ]
+     },
+     "hold": {
+      "name": "UNREAD",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "OPT",
+        "SHIFT",
+        "UP_ARROW"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "OPT",
+        "SHIFT",
+        "DOWN_ARROW"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "SERVER",
+     "toast": "NEXT SERVR",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "OPT",
+       "DOWN_ARROW"
+      ]
+     },
+     "hold": {
+      "name": "SERVERS",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "OPT",
+        "UP_ARROW"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "OPT",
+        "DOWN_ARROW"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "ANSWER",
+     "toast": "ANSWER",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "ENTER"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "teams",
+   "name": "TEAMS",
+   "apps": [
+    "com.microsoft.teams"
+   ],
+   "color": "#6264A7",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "host",
+     "action": "mic_toggle"
+    }
+   },
+   "keys": [
+    {
+     "label": "MIC",
+     "toast": "MIC",
+     "tap": {
+      "type": "host",
+      "action": "mic_toggle"
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": "mic"
+    },
+    {
+     "label": "VIDEO",
+     "toast": "VIDEO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "O"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "HAND",
+     "toast": "HAND",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "K"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "SHARE",
+     "toast": "SHARE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "E"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "SHOT",
+     "toast": "SCREENSHOT",
+     "tap": {
+      "type": "host",
+      "action": "meeting_screenshot"
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "LEAVE",
+     "toast": "LEAVE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "H"
+      ]
+     },
+     "hold": null,
+     "confirm": true,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "notion",
+   "name": "NOTION",
+   "apps": [
+    "notion.id"
+   ],
+   "color": "#E0E0E0",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "media",
+     "code": "PLAY_PAUSE"
+    }
+   },
+   "keys": [
+    {
+     "label": "SEARCH",
+     "toast": "SEARCH",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "P"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "NEW",
+     "toast": "NEW PAGE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "N"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "BACK",
+     "toast": "BACK",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "LEFT_BRACKET"
+      ]
+     },
+     "hold": {
+      "name": "NAV",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "LEFT_BRACKET"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "RIGHT_BRACKET"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "SIDEBR",
+     "toast": "SIDEBAR",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "BACKSLASH"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "TODO",
+     "toast": "TO-DO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "OPT",
+       "FOUR"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "UNDO",
+     "toast": "UNDO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "Z"
+      ]
+     },
+     "hold": {
+      "name": "HISTORY",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "Z"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "SHIFT",
+        "Z"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "obsidian",
+   "name": "OBSIDIAN",
+   "apps": [
+    "md.obsidian"
+   ],
+   "color": "#7C3AED",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "media",
+     "code": "PLAY_PAUSE"
+    }
+   },
+   "keys": [
+    {
+     "label": "SWITCH",
+     "toast": "SWITCHER",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "O"
+      ]
+     },
+     "hold": {
+      "name": "NAV",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "OPT",
+        "LEFT_ARROW"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "OPT",
+        "RIGHT_ARROW"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "PALETE",
+     "toast": "PALETTE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "P"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "NEW",
+     "toast": "NEW NOTE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "N"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "MODE",
+     "toast": "EDIT/READ",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "E"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "SEARCH",
+     "toast": "SEARCH",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "F"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "TODO",
+     "toast": "CHECKBOX",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "L"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "finder",
+   "name": "FINDER",
+   "apps": [
+    "com.apple.finder"
+   ],
+   "color": "#1EAAF1",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "media",
+     "code": "PLAY_PAUSE"
+    }
+   },
+   "keys": [
+    {
+     "label": "LOOK",
+     "toast": "QUICK LOOK",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "SPACE"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "UP",
+     "toast": "ENCLOSING",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "UP_ARROW"
+      ]
+     },
+     "hold": {
+      "name": "NAV",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "LEFT_BRACKET"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "RIGHT_BRACKET"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "FOLDER",
+     "toast": "NEW FOLDER",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "N"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "GOTO",
+     "toast": "GO TO",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "G"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "HIDDEN",
+     "toast": "HIDDEN",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "PERIOD"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "TRASH",
+     "toast": "TRASH",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "BACKSPACE"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "terminal",
+   "name": "TERMINAL",
+   "apps": [
+    "com.googlecode.iterm2",
+    "dev.warp.Warp-Stable",
+    "com.mitchellh.ghostty"
+   ],
+   "color": "#30D158",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "media",
+     "code": "PLAY_PAUSE"
+    }
+   },
+   "keys": [
+    {
+     "label": "STOP",
+     "toast": "CTRL-C",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CTRL",
+       "C"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "CLEAR",
+     "toast": "CLEAR",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "K"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "RERUN",
+     "toast": "RERUN",
+     "tap": {
+      "type": "multi",
+      "steps": [
+       {
+        "type": "keys",
+        "keys": [
+         "UP_ARROW"
+        ]
+       },
+       {
+        "type": "keys",
+        "keys": [
+         "ENTER"
+        ]
+       }
+      ],
+      "delayMs": 40
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "TAB",
+     "toast": "NEW TAB",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "T"
+      ]
+     },
+     "hold": {
+      "name": "TABS",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "SHIFT",
+        "LEFT_BRACKET"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "SHIFT",
+        "RIGHT_BRACKET"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "SPLIT",
+     "toast": "SPLIT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "D"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "CLOSE",
+     "toast": "CLOSE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "W"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "cursor",
+   "name": "CURSOR",
+   "apps": [
+    "com.todesktop.230313mzl4w4u92"
+   ],
+   "color": "#B0B0B0",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "CMD",
+      "S"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "CHAT",
+     "toast": "CHAT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "L"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "EDIT",
+     "toast": "INLINE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "K"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "AGENT",
+     "toast": "AGENT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "I"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "ACCEPT",
+     "toast": "ACCEPT",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "ENTER"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "PALETE",
+     "toast": "PALETTE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "P"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "FILES",
+     "toast": "GO TO FILE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "P"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
+  },
+  {
+   "id": "jetbrains",
+   "name": "JETBRAINS",
+   "apps": [
+    "com.jetbrains.",
+    "com.google.android.studio"
+   ],
+   "color": "#FC801D",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "keys",
+     "keys": [
+      "CMD",
+      "S"
+     ]
+    }
+   },
+   "keys": [
+    {
+     "label": "ACTION",
+     "toast": "FIND ACTN",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "A"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "FILES",
+     "toast": "GO TO FILE",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "SHIFT",
+       "O"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "DEF",
+     "toast": "DECLARATN",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "B"
+      ]
+     },
+     "hold": {
+      "name": "NAV",
+      "left": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "LEFT_BRACKET"
+       ]
+      },
+      "right": {
+       "type": "keys",
+       "keys": [
+        "CMD",
+        "RIGHT_BRACKET"
+       ]
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "RUN",
+     "toast": "RUN",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CTRL",
+       "R"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "DEBUG",
+     "toast": "DEBUG",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CTRL",
+       "D"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "STOP",
+     "toast": "STOP",
+     "tap": {
+      "type": "keys",
+      "keys": [
+       "CMD",
+       "F2"
+      ]
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    }
+   ],
+   "enabled": false
   },
   {
    "id": "desktop",

@@ -15,9 +15,14 @@ def key(label,tap,toast="",hold=None,confirm=False,bind=None):
 def hold(name,l,r): return {"name":name,"left":l,"right":r}
 def knob(label,l,r,press,fl=None,fr=None):
     return {"label":label,"turn":{"left":l,"right":r,"fastLeft":fl,"fastRight":fr},"press":press}
-def prof(id,name,apps,color,knob,keys,onEnter=None):
+def prof(id,name,apps,color,knob,keys,onEnter=None,enabled=True,picker="auto"):
     assert len(keys)==6
-    return {"id":id,"name":name,"apps":apps,"color":color,"onEnter":onEnter,"knob":knob,"keys":keys}
+    d={"id":id,"name":name,"apps":apps,"color":color,"onEnter":onEnter,"knob":knob,"keys":keys}
+    # Omitted when default (spec: enabled=true, picker="auto").
+    if not enabled: d["enabled"]=False
+    if picker!="auto": d["picker"]=picker
+    return d
+OFF=dict(enabled=False)   # shipped but switched off: kept on the Mac, not sent to the pad
 
 PLAY=K("SPACE")
 JOG=lambda: knob("JOG",K("LEFT_ARROW"),K("RIGHT_ARROW"),PLAY,K("SHIFT","LEFT_ARROW"),K("SHIFT","RIGHT_ARROW"))
@@ -30,6 +35,7 @@ SHUTTLE=hold("SHUTTLE",{"type":"shuttle","step":-1},{"type":"shuttle","step":1})
 RESOLVE=["com.blackmagic-design.DaVinciResolve"]
 BROWSERS=["company.thebrowser.dia","company.thebrowser.Browser","com.google.Chrome","com.apple.Safari","org.mozilla.firefox","com.brave.Browser","com.microsoft.edgemac"]
 TABS=hold("TABS",K("CTRL","SHIFT","TAB"),K("CTRL","TAB"))
+VOLUME=lambda press: knob("VOLUME",M("VOLUME_DECREMENT"),M("VOLUME_INCREMENT"),press)
 
 profiles=[
  prof("resolve-edit","EDIT",RESOLVE,"#0028FF",JOG(),[
@@ -155,6 +161,123 @@ profiles=[
    key("MUTE",M("MUTE"),"MUTE",bind="speaker"),
    key("STOP",M("STOP"),"STOP",hold("BRIGHT",M("BRIGHTNESS_DECREMENT"),M("BRIGHTNESS_INCREMENT"))),
    key("YT MUS",H("open_url","https://music.youtube.com"),"YT MUSIC")]),
+ # ---- Optional profiles: shipped switched off ("enabled": false). Turn on the ones you use.
+ prof("final-cut","FCP",["com.apple.FinalCut"],"#7A3CFF",JOG(),[
+   key("<TRIM",K("OPT","LEFT_BRACKET"),"TRIM START",EDITS),
+   key("CUT",K("CMD","B"),"BLADE",NUDGE),
+   key("TRIM>",K("OPT","RIGHT_BRACKET"),"TRIM END",ZOOM),
+   key("MARK",K("M"),"MARKER"),
+   key("UNDO",K("CMD","Z"),"UNDO",HISTORY),
+   key("DEL",K("BACKSPACE"),"RIPPLE DEL",SHUTTLE)],**OFF),
+ prof("premiere","PREMIERE",["com.adobe.PremierePro"],"#9999FF",JOG(),[
+   key("<TRIM",K("Q"),"RIPPLE Q",EDITS),
+   key("CUT",K("CMD","K"),"ADD EDIT",SHUTTLE),
+   key("TRIM>",K("W"),"RIPPLE W",hold("ZOOM",K("MINUS"),K("EQUALS"))),
+   key("IN",K("I"),"MARK IN"),
+   key("OUT",K("O"),"MARK OUT"),
+   key("UNDO",K("CMD","Z"),"UNDO",HISTORY)],**OFF),
+ prof("lightroom","LIGHTROOM",["com.adobe.LightroomClassic"],"#4FC3F7",
+   knob("PHOTOS",K("LEFT_ARROW"),K("RIGHT_ARROW"),K("E")),[
+   key("PICK",K("P"),"PICK"),
+   key("REJECT",K("X"),"REJECT"),
+   key("UNFLAG",K("U"),"UNFLAG",hold("RATING",K("LEFT_BRACKET"),K("RIGHT_BRACKET"))),
+   key("COPY",K("CMD","SHIFT","C"),"COPY SET"),
+   key("PASTE",K("CMD","SHIFT","V"),"PASTE SET"),
+   key("B/A",K("BACKSLASH"),"BEFORE/AFT")],**OFF),
+ prof("photoshop","PHOTOSHOP",["com.adobe.Photoshop"],"#31A8FF",
+   knob("ZOOM",K("CMD","MINUS"),K("CMD","EQUALS"),K("CMD","ZERO")),[
+   key("BRUSH",K("B"),"BRUSH",hold("SIZE",K("LEFT_BRACKET"),K("RIGHT_BRACKET"))),
+   key("ERASE",K("E"),"ERASER",hold("SIZE",K("LEFT_BRACKET"),K("RIGHT_BRACKET"))),
+   key("MOVE",K("V"),"MOVE"),
+   key("SWAP",K("X"),"SWAP COLOR"),
+   key("DUPE",K("CMD","J"),"DUP LAYER"),
+   key("UNDO",K("CMD","Z"),"UNDO",HISTORY)],**OFF),
+ prof("logic","LOGIC",["com.apple.logic10","com.apple.garageband10"],"#A0A0A0",
+   knob("BARS",K("COMMA"),K("PERIOD"),PLAY),[
+   key("REC",K("R"),"RECORD"),
+   key("SPLIT",K("CMD","T"),"SPLIT"),
+   key("CYCLE",K("C"),"CYCLE"),
+   key("CLICK",K("K"),"METRONOME"),
+   key("START",K("ENTER"),"TO START",hold("ZOOM",K("CMD","LEFT_ARROW"),K("CMD","RIGHT_ARROW"))),
+   key("UNDO",K("CMD","Z"),"UNDO",HISTORY)],**OFF),
+ prof("ableton","ABLETON",["com.ableton.live"],"#FF764D",VOLUME(PLAY),[
+   key("VIEW",K("TAB"),"SESSN/ARR"),
+   key("REC",K("F9"),"RECORD"),
+   key("SPLIT",K("CMD","E"),"SPLIT"),
+   key("DUPE",K("CMD","D"),"DUPLICATE"),
+   key("LOOP",K("CMD","L"),"LOOP SEL",hold("ZOOM",K("MINUS"),K("EQUALS"))),
+   key("UNDO",K("CMD","Z"),"UNDO",HISTORY)],**OFF),
+ prof("keynote","KEYNOTE",["com.apple.iWork.Keynote","com.apple.Keynote"],"#0A84FF",
+   knob("SLIDES",K("LEFT_ARROW"),K("RIGHT_ARROW"),K("B")),[
+   key("PLAY",K("OPT","CMD","P"),"PLAY"),
+   key("PREV",K("LEFT_ARROW"),"PREV"),
+   key("NEXT",K("RIGHT_ARROW"),"NEXT"),
+   key("FIRST",K("HOME"),"FIRST"),
+   key("BLACK",K("B"),"BLACK"),
+   key("EXIT",K("ESCAPE"),"EXIT")],**OFF),
+ prof("slack","SLACK",["com.tinyspeck.slackmacgap"],"#4A154B",VOLUME(H("mic_toggle")),[
+   key("JUMP",K("CMD","K"),"JUMP TO",hold("CHANNEL",K("OPT","UP_ARROW"),K("OPT","DOWN_ARROW"))),
+   key("UNREAD",K("CMD","SHIFT","A"),"ALL UNREAD",hold("UNREAD",K("OPT","SHIFT","UP_ARROW"),K("OPT","SHIFT","DOWN_ARROW"))),
+   key("THREAD",K("CMD","SHIFT","T"),"THREADS"),
+   key("DMS",K("CMD","SHIFT","K"),"DMS"),
+   key("HUDDLE",K("CMD","SHIFT","H"),"HUDDLE"),
+   key("READ",K("ESCAPE"),"MARK READ")],**OFF),
+ prof("discord","DISCORD",["com.hnc.Discord"],"#5865F2",VOLUME(K("CMD","SHIFT","M")),[
+   key("MUTE",K("CMD","SHIFT","M"),"MUTE"),
+   key("DEAFEN",K("CMD","SHIFT","D"),"DEAFEN"),
+   key("JUMP",K("CMD","K"),"SWITCHER",hold("CHANNEL",K("OPT","UP_ARROW"),K("OPT","DOWN_ARROW"))),
+   key("READ",K("ESCAPE"),"MARK READ",hold("UNREAD",K("OPT","SHIFT","UP_ARROW"),K("OPT","SHIFT","DOWN_ARROW"))),
+   key("SERVER",K("CMD","OPT","DOWN_ARROW"),"NEXT SERVR",hold("SERVERS",K("CMD","OPT","UP_ARROW"),K("CMD","OPT","DOWN_ARROW"))),
+   key("ANSWER",K("CMD","ENTER"),"ANSWER")],**OFF),
+ prof("teams","TEAMS",["com.microsoft.teams"],"#6264A7",VOLUME(H("mic_toggle")),[
+   key("MIC",H("mic_toggle"),"MIC",bind="mic"),
+   key("VIDEO",K("CMD","SHIFT","O"),"VIDEO"),
+   key("HAND",K("CMD","SHIFT","K"),"HAND"),
+   key("SHARE",K("CMD","SHIFT","E"),"SHARE"),
+   key("SHOT",H("meeting_screenshot"),"SCREENSHOT"),
+   key("LEAVE",K("CMD","SHIFT","H"),"LEAVE",confirm=True)],**OFF),
+ prof("notion","NOTION",["notion.id"],"#E0E0E0",VOLUME(M("PLAY_PAUSE")),[
+   key("SEARCH",K("CMD","P"),"SEARCH"),
+   key("NEW",K("CMD","N"),"NEW PAGE"),
+   key("BACK",K("CMD","LEFT_BRACKET"),"BACK",hold("NAV",K("CMD","LEFT_BRACKET"),K("CMD","RIGHT_BRACKET"))),
+   key("SIDEBR",K("CMD","BACKSLASH"),"SIDEBAR"),
+   key("TODO",K("CMD","OPT","FOUR"),"TO-DO"),
+   key("UNDO",K("CMD","Z"),"UNDO",HISTORY)],**OFF),
+ prof("obsidian","OBSIDIAN",["md.obsidian"],"#7C3AED",VOLUME(M("PLAY_PAUSE")),[
+   key("SWITCH",K("CMD","O"),"SWITCHER",hold("NAV",K("CMD","OPT","LEFT_ARROW"),K("CMD","OPT","RIGHT_ARROW"))),
+   key("PALETE",K("CMD","P"),"PALETTE"),
+   key("NEW",K("CMD","N"),"NEW NOTE"),
+   key("MODE",K("CMD","E"),"EDIT/READ"),
+   key("SEARCH",K("CMD","SHIFT","F"),"SEARCH"),
+   key("TODO",K("CMD","L"),"CHECKBOX")],**OFF),
+ prof("finder","FINDER",["com.apple.finder"],"#1EAAF1",VOLUME(M("PLAY_PAUSE")),[
+   key("LOOK",K("SPACE"),"QUICK LOOK"),
+   key("UP",K("CMD","UP_ARROW"),"ENCLOSING",hold("NAV",K("CMD","LEFT_BRACKET"),K("CMD","RIGHT_BRACKET"))),
+   key("FOLDER",K("CMD","SHIFT","N"),"NEW FOLDER"),
+   key("GOTO",K("CMD","SHIFT","G"),"GO TO"),
+   key("HIDDEN",K("CMD","SHIFT","PERIOD"),"HIDDEN"),
+   key("TRASH",K("CMD","BACKSPACE"),"TRASH")],**OFF),
+ prof("terminal","TERMINAL",["com.googlecode.iterm2","dev.warp.Warp-Stable","com.mitchellh.ghostty"],"#30D158",VOLUME(M("PLAY_PAUSE")),[
+   key("STOP",K("CTRL","C"),"CTRL-C"),
+   key("CLEAR",K("CMD","K"),"CLEAR"),
+   key("RERUN",{"type":"multi","steps":[K("UP_ARROW"),K("ENTER")],"delayMs":40},"RERUN"),
+   key("TAB",K("CMD","T"),"NEW TAB",hold("TABS",K("CMD","SHIFT","LEFT_BRACKET"),K("CMD","SHIFT","RIGHT_BRACKET"))),
+   key("SPLIT",K("CMD","D"),"SPLIT"),
+   key("CLOSE",K("CMD","W"),"CLOSE")],**OFF),
+ prof("cursor","CURSOR",["com.todesktop.230313mzl4w4u92"],"#B0B0B0",VOLUME(K("CMD","S")),[
+   key("CHAT",K("CMD","L"),"CHAT"),
+   key("EDIT",K("CMD","K"),"INLINE"),
+   key("AGENT",K("CMD","I"),"AGENT"),
+   key("ACCEPT",K("CMD","ENTER"),"ACCEPT"),
+   key("PALETE",K("CMD","SHIFT","P"),"PALETTE"),
+   key("FILES",K("CMD","P"),"GO TO FILE")],**OFF),
+ prof("jetbrains","JETBRAINS",["com.jetbrains.","com.google.android.studio"],"#FC801D",VOLUME(K("CMD","S")),[
+   key("ACTION",K("CMD","SHIFT","A"),"FIND ACTN"),
+   key("FILES",K("CMD","SHIFT","O"),"GO TO FILE"),
+   key("DEF",K("CMD","B"),"DECLARATN",hold("NAV",K("CMD","LEFT_BRACKET"),K("CMD","RIGHT_BRACKET"))),
+   key("RUN",K("CTRL","R"),"RUN"),
+   key("DEBUG",K("CTRL","D"),"DEBUG"),
+   key("STOP",K("CMD","F2"),"STOP")],**OFF),
  prof("desktop","DESKTOP",[],"#000000",
    knob("VOLUME",M("VOLUME_DECREMENT"),M("VOLUME_INCREMENT"),M("PLAY_PAUSE")),[
    key("PREV",M("SCAN_PREVIOUS_TRACK"),"PREV"),
@@ -164,13 +287,14 @@ profiles=[
    key("APPS",{"type":"profile","to":"launch"},"LAUNCH"),
    key("SPACES",K("CTRL","UP_ARROW"),"MISSION",hold("SPACES",K("CTRL","LEFT_ARROW"),K("CTRL","RIGHT_ARROW")))]),
 ]
-data={"version":1,"settings":{"brightness":0.15,"fastSpinMs":35,"knobTapMs":450,"doubleTapMs":300,"fallbackProfile":"desktop","autoMeeting":True,"meetingUrls":{"meet.google.com":"meet","zoom.us":"zoom-web","app.zoom.us":"zoom-web"},"meetingDefault":"meet","bootAnimation":True,"screenDimSec":30,"screenSleepSec":120,"screenSaver":"snake","screenOffSec":1800,"ledSleep":True},"profiles":profiles}
+data={"version":1,"settings":{"brightness":0.15,"fastSpinMs":35,"knobTapMs":450,"doubleTapMs":300,"pickerMode":"smart","fallbackProfile":"desktop","autoMeeting":True,"meetingUrls":{"meet.google.com":"meet","zoom.us":"zoom-web","app.zoom.us":"zoom-web"},"meetingDefault":"meet","bootAnimation":True,"screenDimSec":30,"screenSleepSec":120,"screenSaver":"snake","screenOffSec":1800,"ledSleep":True},"profiles":profiles}
 for p in profiles:
     assert len(p["name"])<=10, p["name"]
     for k in p["keys"]:
         assert len(k["label"])<=6 and len(k["toast"])<=10, k
 with open(os.path.join(HERE,"profiles.default.json"),"w") as f: json.dump(data,f,indent=1)
-c=json.dumps(data,separators=(",",":"))
 # Minified copy for the device (CIRCUITPY/profiles.json is synced by the app; this is the repo copy).
+# Like the app's sync, the pad copy holds only enabled profiles.
+c=json.dumps({**data,"profiles":[p for p in profiles if p.get("enabled",True)]},separators=(",",":"))
 with open(os.path.join(HERE,"..","firmware","profiles.json"),"w") as f: f.write(c)
-print("profiles",len(profiles),"compact bytes",len(c))
+print("profiles",len(profiles),"enabled",sum(p.get("enabled",True) for p in profiles),"compact bytes",len(c))
