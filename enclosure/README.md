@@ -16,7 +16,7 @@ OLED mounted flush with the top, and a Seeed XIAO RP2040.
 - **Floating keys:** the switches clip into the top surface, so the keycaps float above a flat plate. The knob sits on the surface too.
 - **Screen:** the module goes in from below. Its glass comes up through a glass-sized opening and ends flush with the top, and the faceplate around it covers the PCB.
 - **Edges:** 26 mm corners and a 6 mm rounded top edge. The edge is a quarter round blended into a 45° chamfer, so the faceplate prints face-down cleanly.
-- **Lid:** four magnets hold the faceplate on, so there are no screws, and two tabs keep it aligned.
+- **Lid:** four magnets hold the faceplate on, so there are no screws. Two tabs under the faceplate key into matching slots in the front and back rims of the shell (0.2 mm clearance), and the rim is thickened inside at the slots.
 - **USB:** the XIAO slides into rails against the back wall, with its USB-C port at a 13 × 8 mm opening.
 
 ## Files
@@ -71,7 +71,7 @@ look, print the shell and the faceplate in different colours.
 4. **Encoder:** push it up through the 7.1 mm hole from below and tighten the nut on top. Press the knob on.
 5. **Wiring:** solder to the XIAO following [../docs/hardware.md](../docs/hardware.md).
 6. **XIAO:** slide it into the rails, USB-C first, against the back wall.
-7. **Close:** lower the faceplate. The tabs drop inside the front and back walls and the magnets hold it.
+7. **Close:** lower the faceplate so its two tabs drop into the slots in the front and back rims. The magnets hold it.
 
 ## Knob height
 

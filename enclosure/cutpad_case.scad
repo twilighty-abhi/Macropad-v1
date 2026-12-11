@@ -94,6 +94,15 @@ usb_w       = 13;     // opening for a USB-C plug overmold
 usb_h       = 8;
 usb_z       = 3.8;    // centre height above the floor top (rails + PCB + half the receptacle)
 
+/* [Lid alignment] */
+// Two tabs under the faceplate key into slots in the shell's front and back rims. The rim is
+// thickened on the inside there (rib_w) so the slot has solid material on both sides.
+tab_t       = 1.2;    // tab thickness
+tab_h       = 2.0;    // how far the tab hangs below the faceplate
+slot_clear  = 0.2;    // clearance on each side of the tab (and under it)
+rib_w       = 3;      // inside thickening of the rim at the slots
+rib_h       = 6;      // how far down that thickening goes
+
 /* [Feet] */
 foot_d      = 10.5;   // recesses for 10 mm rubber bumpers
 foot_depth  = 1;
@@ -102,6 +111,8 @@ $fn = 64;
 eps = 0.01;
 
 // ---------------------------------------------------------------- derived
+tab_y = plate_d / 2 - (wall + rib_w) / 2;                 // tab centred in wall + rib
+tab_w = plate_w - 2 * (mag_inset + post_d / 2 + 2);       // stops short of the magnet posts
 depth_world = plate_d * cos(tilt);           // footprint depth
 back_h      = front_h + plate_d * sin(tilt); // shell height at the back
 key_well_w  = sw_cols * sw_pitch + 2 * well_margin;
@@ -175,10 +186,10 @@ module top_part() {
         // magnet pockets in the underside
         for (p = mag_pos) translate([p[0], p[1], -eps]) cylinder(d = mag_d, h = mag_h + eps);
     }
-    // alignment tabs that drop inside the front and back walls
+    // alignment tabs: they key into the matching slots in the shell's front and back rims
     for (sy = [-1, 1])
-        translate([0, sy * (plate_d / 2 - wall - 0.4 - 0.75), -2]) linear_extrude(2 + eps)
-            square([plate_w - 2 * (mag_inset + post_d / 2 + 2), 1.5], center = true);
+        translate([0, sy * tab_y, -tab_h]) linear_extrude(tab_h + eps)
+            square([tab_w, tab_t], center = true);
 }
 
 // ---------------------------------------------------------------- shell
@@ -187,8 +198,11 @@ module shell_solid(inset = 0, top_extra = 0) {
     hull() {
         translate([0, depth_world / 2, inset > 0 ? floor_t : 0])
             linear_extrude(eps) rrect(plate_w - 2 * inset, depth_world - 2 * inset, max(corner_r - inset, 1));
-        on_plate() translate([0, 0, -eps]) linear_extrude(eps + top_extra)
-            rrect(plate_w - 2 * inset, plate_d - 2 * inset, max(corner_r - inset, 1));
+        // the rim outline, and (for the cavity) the same outline raised straight up, so the
+        // inner walls stay vertical instead of leaning with the tilted rim
+        for (up = top_extra > 0 ? [0, top_extra] : [0]) translate([0, 0, up])
+            on_plate() translate([0, 0, -eps]) linear_extrude(eps)
+                rrect(plate_w - 2 * inset, plate_d - 2 * inset, max(corner_r - inset, 1));
     }
 }
 
@@ -205,7 +219,19 @@ module bottom_part() {
                 union() for (p = mag_pos) on_plate_xy(p) cylinder(d = post_d, h = back_h + 10);
             }
             xiao_cradle();
+            // thickened rim under the tab slots: a wedge on the inside of the front and back
+            // walls (sloped underneath so it prints without supports)
+            intersection() {
+                shell_solid();
+                for (sy = [-1, 1]) on_plate() translate([0, sy * (plate_d / 2 - wall), 0])
+                    rotate([0, 90, 0]) linear_extrude(tab_w + 2 * slot_clear + 4, center = true)
+                        polygon([[0, sy * (wall + 1)], [rib_h, sy * (wall + 1)], [rib_h, 0], [0, -sy * rib_w]]);
+            }
         }
+        // slots for the faceplate's alignment tabs, cut perpendicular to the rim like the tabs
+        for (sy = [-1, 1]) on_plate() translate([0, sy * tab_y, -(tab_h + slot_clear)])
+            linear_extrude(tab_h + slot_clear + 1)
+                square([tab_w + 2 * slot_clear, tab_t + 2 * slot_clear], center = true);
         // magnet pockets in the post tops (perpendicular to the tilted rim)
         for (p = mag_pos) on_plate() translate([p[0], p[1], -mag_h]) cylinder(d = mag_d, h = mag_h + eps);
         // USB-C opening in the back wall
@@ -384,7 +410,8 @@ module oled_test() {
 }
 
 // ---------------------------------------------------------------- output
-if (part == "oled_test") oled_test();
+if (part == "none") { }   // for files that include this one and draw their own output
+else if (part == "oled_test") oled_test();
 else if (part == "knobs") knob_lineup();
 else if (part == "top") translate([0, 0, top_t]) rotate([180, 0, 0]) top_part();
 else if (part == "parts") {   // all printable parts laid out
