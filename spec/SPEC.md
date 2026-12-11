@@ -192,8 +192,8 @@ acts); after `screenSleepSec` the normal UI is replaced by `screenSaver` at low 
 the device sends `SLEEP 1`; after `screenOffSec` the saver stops and the panel is switched off
 (`display.sleep()`). While asleep (saver or off) the NeoPixel is off if `ledSleep`. Any key
 press, knob press or knob turn while asleep only wakes the screen: the press and its release
-are swallowed (no action, no `EV`), and knob turns keep being ignored until the knob has been
-still for 0.4 s. `TOAST`, `PROFILE`, `WAKE` and a `PIN`/`UNPIN` that changes the profile wake
+are swallowed (no action, no `EV`); knob steps in the first 0.15 s after a wake are dropped, and
+turning acts normally after that (continued turning is not held back). `TOAST`, `PROFILE`, `WAKE` and a `PIN`/`UNPIN` that changes the profile wake
 it too; then the device sends `SLEEP 0`. Savers: **snake** plays itself on a 32×16 grid
 (~11 fps, chases food while keeping room to escape, restarts at length 96 or when stuck);
 **bounce** drifts a small CUTPAD label diagonally off the edges; **stars** is a 32-star

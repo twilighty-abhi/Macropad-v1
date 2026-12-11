@@ -1200,23 +1200,15 @@
    "color": "#00C8FF",
    "onEnter": null,
    "knob": {
-    "label": "TABS",
+    "label": "VOLUME",
     "turn": {
      "left": {
-      "type": "keys",
-      "keys": [
-       "CMD",
-       "SHIFT",
-       "LEFT_BRACKET"
-      ]
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
      },
      "right": {
-      "type": "keys",
-      "keys": [
-       "CMD",
-       "SHIFT",
-       "RIGHT_BRACKET"
-      ]
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
      },
      "fastLeft": null,
      "fastRight": null
@@ -1343,23 +1335,15 @@
    "color": "#1E90FF",
    "onEnter": null,
    "knob": {
-    "label": "TABS",
+    "label": "VOLUME",
     "turn": {
      "left": {
-      "type": "keys",
-      "keys": [
-       "CMD",
-       "SHIFT",
-       "LEFT_BRACKET"
-      ]
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
      },
      "right": {
-      "type": "keys",
-      "keys": [
-       "CMD",
-       "SHIFT",
-       "RIGHT_BRACKET"
-      ]
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
      },
      "fastLeft": null,
      "fastRight": null
@@ -1913,39 +1897,22 @@
    "color": "#FFA000",
    "onEnter": null,
    "knob": {
-    "label": "SCROLL",
+    "label": "VOLUME",
     "turn": {
      "left": {
-      "type": "keys",
-      "keys": [
-       "UP_ARROW"
-      ]
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
      },
      "right": {
-      "type": "keys",
-      "keys": [
-       "DOWN_ARROW"
-      ]
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
      },
-     "fastLeft": {
-      "type": "keys",
-      "keys": [
-       "PAGE_UP"
-      ]
-     },
-     "fastRight": {
-      "type": "keys",
-      "keys": [
-       "PAGE_DOWN"
-      ]
-     }
+     "fastLeft": null,
+     "fastRight": null
     },
     "press": {
-     "type": "keys",
-     "keys": [
-      "CMD",
-      "L"
-     ]
+     "type": "media",
+     "code": "MUTE"
     }
    },
    "keys": [

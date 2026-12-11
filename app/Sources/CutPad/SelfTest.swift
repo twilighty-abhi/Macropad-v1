@@ -679,11 +679,11 @@ enum SelfTest {
 
         // A profile without a volume knob gets no VALUE.
         n = dev.lines.count
-        dev.send("PROFILE code CODE")
+        dev.send("PROFILE figma FIGMA")
         try? await Task.sleep(nanoseconds: 400_000_000)
         check(!since(n).contains { $0.hasPrefix("VALUE") }, "no VALUE for non-volume profile", since(n).joined(separator: " | "))
         // Editing the knob of the active profile into a volume knob pushes VALUE; back → bare VALUE.
-        if let i = store.doc.profiles.firstIndex(where: { $0.id == "code" }) {
+        if let i = store.doc.profiles.firstIndex(where: { $0.id == "figma" }) {
             let old = store.doc.profiles[i].knob.turn
             store.doc.profiles[i].knob.turn.left = .media("VOLUME_DECREMENT")
             store.doc.profiles[i].knob.turn.right = .media("VOLUME_INCREMENT")

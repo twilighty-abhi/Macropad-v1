@@ -92,7 +92,7 @@ profiles=[
    key("UNDO",K("CMD","Z"),"UNDO",HISTORY),
    key("FIT",K("SHIFT","TWO"),"ZOOM SEL")]),
  prof("code","CODE",["com.microsoft.VSCode","dev.zed.Zed"],"#00C8FF",
-   knob("TABS",K("CMD","SHIFT","LEFT_BRACKET"),K("CMD","SHIFT","RIGHT_BRACKET"),K("CMD","S")),[
+   knob("VOLUME",M("VOLUME_DECREMENT"),M("VOLUME_INCREMENT"),K("CMD","S")),[
    key("PALETE",K("CMD","SHIFT","P"),"PALETTE"),
    key("FILES",K("CMD","P"),"GO TO FILE"),
    key("TERM",K("CTRL","GRAVE_ACCENT"),"TERMINAL"),
@@ -100,7 +100,7 @@ profiles=[
    key("SEARCH",K("CMD","SHIFT","F"),"SEARCH"),
    key("DEF",K("F12"),"DEFINITION",hold("NAV",K("CTRL","MINUS"),K("CTRL","SHIFT","MINUS")))]),
  prof("xcode","XCODE",["com.apple.dt.Xcode"],"#1E90FF",
-   knob("TABS",K("CMD","SHIFT","LEFT_BRACKET"),K("CMD","SHIFT","RIGHT_BRACKET"),K("CMD","S")),[
+   knob("VOLUME",M("VOLUME_DECREMENT"),M("VOLUME_INCREMENT"),K("CMD","S")),[
    key("BUILD",K("CMD","B"),"BUILD"),
    key("RUN",K("CMD","R"),"RUN"),
    key("STOP",K("CMD","PERIOD"),"STOP"),
@@ -140,7 +140,7 @@ profiles=[
    key("SHOT",H("meeting_screenshot"),"SCREENSHOT"),
    key("LEAVE",H("meeting_leave"),"LEAVE",confirm=True)]),
  prof("browser","BROWSER",BROWSERS,"#FFA000",
-   knob("SCROLL",K("UP_ARROW"),K("DOWN_ARROW"),K("CMD","L"),K("PAGE_UP"),K("PAGE_DOWN")),[
+   knob("VOLUME",M("VOLUME_DECREMENT"),M("VOLUME_INCREMENT"),M("MUTE")),[
    key("PLAY",M("PLAY_PAUSE"),"PLAY/PAUSE",TABS),
    key("CLOSE",K("CMD","W"),"CLOSE TAB"),
    key("REOPEN",K("CMD","SHIFT","T"),"REOPEN"),

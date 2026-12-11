@@ -202,7 +202,7 @@ Selected for: VS Code, Zed.
 
 | Slot | Label | Tap | Hold + turn |
 |---|---|---|---|
-| Knob | TABS | press: ⌘S | turn: ⌘⇧[ / ⌘⇧] |
+| Knob | VOLUME | press: ⌘S | turn: volume down / up |
 | B1 | PALETE | ⌘⇧P |  |
 | B2 | FILES | ⌘P |  |
 | B3 | TERM | ⌃\` |  |
@@ -216,7 +216,7 @@ Selected for: Xcode.
 
 | Slot | Label | Tap | Hold + turn |
 |---|---|---|---|
-| Knob | TABS | press: ⌘S | turn: ⌘⇧[ / ⌘⇧] |
+| Knob | VOLUME | press: ⌘S | turn: volume down / up |
 | B1 | BUILD | ⌘B |  |
 | B2 | RUN | ⌘R |  |
 | B3 | STOP | ⌘. |  |
@@ -286,7 +286,7 @@ Selected for: Dia, Arc, Chrome, Safari, Firefox, Brave, Edge.
 
 | Slot | Label | Tap | Hold + turn |
 |---|---|---|---|
-| Knob | SCROLL | press: ⌘L | turn: ↑ / ↓ (fast: PgUp / PgDn) |
+| Knob | VOLUME | press: mute | turn: volume down / up |
 | B1 | PLAY | play/pause (works for any app or tab playing media) | TABS: ⌃⇧⇥ / ⌃⇥ |
 | B2 | CLOSE | ⌘W |  |
 | B3 | REOPEN | ⌘⇧T |  |

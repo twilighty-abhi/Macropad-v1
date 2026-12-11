@@ -53,7 +53,7 @@ SCRUB_SHOW_AFTER = 0.25
 LOAD_RESERVE = 40960     # bytes held back while loading profiles (display + runtime)
 CONTRAST = 1.0           # OLED contrast when awake (display.brightness)
 CONTRAST_DIM = 0.05      # dimmed and while the screensaver runs
-WAKE_GRACE = 0.4         # knob turns this soon after a wake (or a swallowed turn) are ignored
+WAKE_GRACE = 0.15        # knob steps this soon after a wake are dropped (the wake turn itself); not extended
 SAVERS = ("snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks",
           "cycle", "off")
 CYCLE = ("snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks")
@@ -1182,7 +1182,7 @@ while True:
             wake(now)
             wake_grace = now + WAKE_GRACE
         elif now < wake_grace:
-            wake_grace = now + WAKE_GRACE   # still spinning after a wake: ignore
+            pass                  # rest of the turn that woke the pad: dropped
         else:
             poke(now)
             on_turn(steps, now)
