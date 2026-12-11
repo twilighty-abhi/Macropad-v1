@@ -1,0 +1,258 @@
+// CUTPAD enclosure — tilted 2-part case for 6 MX switches, 1 EC11 encoder (large knob),
+// a 0.96" 128x64 I2C OLED and a Seeed XIAO RP2040.
+//
+// Component fits are taken from the 3x3 Control Pad case this build was first housed in
+// (github.com/amirmun99/3x3-Control-Pad, measured from its STLs): 14.1 mm switch cutouts at
+// 19.2 mm pitch in a 1.5 mm plate, 7.1 mm encoder hole, 28.5 x 23.5 mm OLED window,
+// 6.24 mm x 3 mm magnet pockets, 3 mm walls, 2 mm floor. The layout, tilt and parts are new.
+//
+// Parts (set `part` or use the export script):
+//   "top"    — the faceplate, exported face-down for printing (smooth face, no supports)
+//   "bottom" — the tilted shell (print upright, no supports)
+//   "knob"   — the large encoder knob (print top-down)
+//   "preview"/"exploded" — assembled views with dummy components
+//
+// Coordinates: the faceplate is designed flat in "plate space" (X right, Y away from the
+// user, Z up, origin at the plate centre, underside at Z=0) and then tilted by `tilt` about
+// the front edge. World Y=0 is the front edge of the case, the floor is at Z=0.
+
+/* [What to render] */
+part = "preview"; // [preview, exploded, cutaway, parts, top, bottom, knob]
+cut_x = 21;        // section position for "cutaway"
+
+/* [Overall] */
+tilt        = 12;     // faceplate angle toward the user, degrees
+plate_w     = 100;    // faceplate width  (X)
+plate_d     = 100;    // faceplate depth  (Y, along the slope)
+front_h     = 14;     // shell height at the front edge (outside, floor to rim)
+corner_r    = 7;      // footprint corner radius
+wall        = 3;      // shell wall
+floor_t     = 2;      // shell floor
+top_t       = 7;      // faceplate thickness (reference: 7)
+skin        = 1.5;    // switch/OLED/encoder plate thickness (MX clips need 1.5)
+
+/* [Switches] */
+sw_hole     = 14.1;   // MX cutout (reference 14.1)
+sw_pitch    = 19.2;   // centre-to-centre (reference 19.2)
+sw_cols     = 3;
+sw_rows     = 2;
+sw_center_y = -19;    // plate-space Y of the switch block centre
+well_margin = 3;      // keycap well margin around the 19.2 grid
+
+/* [Encoder + knob] */
+enc_hole    = 7.1;    // EC11 M7 bushing (reference 7.1)
+enc_x       = -24;    // knob on the left of the screen
+enc_y       = 27;
+knob_d      = 30;     // bigger knob (reference well fitted a ~20 mm knob)
+knob_h      = 15;
+knob_well_clear = 2;  // radial gap between knob and its well
+shaft_d     = 6.1;    // EC11 D-shaft (6 mm, flat at 4.5 mm)
+shaft_flat  = 4.6;
+shaft_depth = 11;
+
+/* [OLED — flush mount] */
+// The module goes in from below; its glass comes up through a glass-sized opening and ends
+// flush with the top. The skin around the opening (as thick as the glass) hides the PCB.
+// Defaults suit common 0.96" SSD1306 I2C modules (PCB 27.3 x 27.8, glass 26.7 x 19.3 x 1.4);
+// measure yours and adjust if it differs.
+oled_x      = 21;
+oled_y      = 27;
+oled_pcb_w  = 27.6;   // PCB pocket (module PCB + 0.3 clearance)
+oled_pcb_d  = 28.1;
+oled_glass_w = 27.0;  // opening for the glass (glass + 0.3)
+oled_glass_d = 20.0;  // a little extra: glass position varies between module makers
+oled_glass_t = 1.4;   // glass thickness = skin over the PCB, so the glass ends flush
+oled_glass_dy = 0.0;  // glass centre offset from the PCB centre (+ = away from the user)
+
+/* [Magnets] */
+mag_d       = 6.3;    // 6 x 3 mm magnets (reference pocket 6.24)
+mag_h       = 3.2;
+mag_inset   = 7;      // centre distance from the plate edges
+post_d      = 11;     // magnet post diameter in the shell
+
+/* [XIAO RP2040 + USB-C] */
+xiao_w      = 17.8;   // board width  (17.5 nominal)
+xiao_l      = 21.3;   // board length (21 nominal), USB-C on a short edge
+xiao_standoff = 1.2;  // board rests on rails this high
+usb_w       = 13;     // opening for a USB-C plug overmold
+usb_h       = 8;
+usb_z       = 3.8;    // centre height above the floor top (rails + PCB + half the receptacle)
+
+/* [Feet] */
+foot_d      = 10.5;   // recesses for 10 mm rubber bumpers
+foot_depth  = 1;
+
+$fn = 64;
+eps = 0.01;
+
+// ---------------------------------------------------------------- derived
+depth_world = plate_d * cos(tilt);           // footprint depth
+back_h      = front_h + plate_d * sin(tilt); // shell height at the back
+key_well_w  = sw_cols * sw_pitch + 2 * well_margin;
+key_well_d  = sw_rows * sw_pitch + 2 * well_margin;
+knob_well_d = knob_d + 2 * knob_well_clear;
+mag_pos = [for (sx = [-1, 1], sy = [-1, 1])
+           [sx * (plate_w / 2 - mag_inset), sy * (plate_d / 2 - mag_inset)]];
+function sw_pos(c, r) = [(c - (sw_cols - 1) / 2) * sw_pitch,
+                         sw_center_y + (r - (sw_rows - 1) / 2) * sw_pitch];
+
+// Map plate space into world space: tilt about the front edge, which sits at (y=0, z=front_h).
+module on_plate() {
+    translate([0, 0, front_h]) rotate([tilt, 0, 0]) translate([0, plate_d / 2, 0]) children();
+}
+
+module rrect(w, d, r) { offset(r) offset(-r) square([w, d], center = true); }
+
+// ---------------------------------------------------------------- faceplate
+module top_part() {
+    difference() {
+        // body with a 1 mm chamfer round the top edge
+        hull() {
+            linear_extrude(top_t - 1) rrect(plate_w, plate_d, corner_r);
+            translate([0, 0, top_t - 1]) linear_extrude(1) rrect(plate_w - 2, plate_d - 2, corner_r - 1);
+        }
+        // keycap well over the switch block, then the switch cutouts through the skin
+        translate([0, sw_center_y, skin]) linear_extrude(top_t) rrect(key_well_w, key_well_d, 2);
+        for (c = [0 : sw_cols - 1], r = [0 : sw_rows - 1])
+            translate([each sw_pos(c, r), -eps]) linear_extrude(skin + 2 * eps)
+                square(sw_hole, center = true);
+        // encoder: bushing hole + knob well
+        translate([enc_x, enc_y, -eps]) cylinder(d = enc_hole, h = top_t + 1);
+        translate([enc_x, enc_y, skin]) cylinder(d = knob_well_d, h = top_t);
+        // OLED: PCB pocket from below up to the cover skin, glass-sized opening through it
+        translate([oled_x, oled_y, -eps]) linear_extrude(top_t - oled_glass_t + eps)
+            square([oled_pcb_w, oled_pcb_d], center = true);
+        translate([oled_x, oled_y + oled_glass_dy, -eps]) linear_extrude(top_t + 1)
+            rrect(oled_glass_w, oled_glass_d, 0.6);
+        // magnet pockets in the underside
+        for (p = mag_pos) translate([p[0], p[1], -eps]) cylinder(d = mag_d, h = mag_h + eps);
+    }
+    // alignment tabs that drop inside the front and back walls
+    for (sy = [-1, 1])
+        translate([0, sy * (plate_d / 2 - wall - 0.4 - 0.75), -2]) linear_extrude(2 + eps)
+            square([plate_w - 2 * (mag_inset + post_d / 2 + 2), 1.5], center = true);
+}
+
+// ---------------------------------------------------------------- shell
+// The outer solid: hull of the footprint on the table and the tilted rim.
+module shell_solid(inset = 0, top_extra = 0) {
+    hull() {
+        translate([0, depth_world / 2, inset > 0 ? floor_t : 0])
+            linear_extrude(eps) rrect(plate_w - 2 * inset, depth_world - 2 * inset, max(corner_r - inset, 1));
+        on_plate() translate([0, 0, -eps]) linear_extrude(eps + top_extra)
+            rrect(plate_w - 2 * inset, plate_d - 2 * inset, max(corner_r - inset, 1));
+    }
+}
+
+module bottom_part() {
+    difference() {
+        union() {
+            difference() {
+                shell_solid();
+                shell_solid(inset = wall, top_extra = 50);
+            }
+            // magnet posts, clipped to the rim plane
+            intersection() {
+                shell_solid();
+                union() for (p = mag_pos) on_plate_xy(p) cylinder(d = post_d, h = back_h + 10);
+            }
+            xiao_cradle();
+        }
+        // magnet pockets in the post tops (perpendicular to the tilted rim)
+        for (p = mag_pos) on_plate() translate([p[0], p[1], -mag_h]) cylinder(d = mag_d, h = mag_h + eps);
+        // USB-C opening in the back wall
+        translate([0, depth_world - wall / 2, floor_t + usb_z])
+            rotate([90, 0, 0]) linear_extrude(wall * 3, center = true) rrect(usb_w, usb_h, 2.5);
+        // rubber feet recesses
+        for (sx = [-1, 1], yy = [12, depth_world - 12])
+            translate([sx * (plate_w / 2 - 12), yy, -eps]) cylinder(d = foot_d, h = foot_depth + eps);
+    }
+}
+
+// A vertical feature under a plate-space XY point (posts go straight down to the floor).
+module on_plate_xy(p) {
+    translate([p[0], (p[1] + plate_d / 2) * cos(tilt), 0]) children();
+}
+
+// Two rails and an end stop: the XIAO slides in USB-first against the back wall.
+module xiao_cradle() {
+    y_back = depth_world - wall;        // inside face of the back wall
+    rail_h = xiao_standoff + 2.2;
+    translate([0, y_back - xiao_l / 2 - 0.2, floor_t]) {
+        for (sx = [-1, 1]) difference() {
+            translate([sx * (xiao_w / 2 + 0.8), 0, rail_h / 2]) cube([1.6, xiao_l - 2, rail_h], center = true);
+            // 1.3 mm groove the PCB edge sits in
+            translate([sx * (xiao_w / 2 + 0.1), 0, xiao_standoff + 0.6]) cube([1.6, xiao_l, 1.3], center = true);
+        }
+        // front stop
+        translate([0, -xiao_l / 2 - 0.8, xiao_standoff / 2]) cube([xiao_w - 4, 1.6, xiao_standoff], center = true);
+    }
+}
+
+// ---------------------------------------------------------------- knob
+module knob() {
+    difference() {
+        union() {
+            cylinder(d = knob_d, h = knob_h - 1.5, $fn = 96);
+            translate([0, 0, knob_h - 1.5]) cylinder(d1 = knob_d, d2 = knob_d - 3, h = 1.5, $fn = 96);
+        }
+        // grip flutes
+        for (a = [0 : 360 / 30 : 359]) rotate(a) translate([knob_d / 2 + 0.6, 0, 2])
+            cylinder(d = 2.4, h = knob_h, $fn = 16);
+        // D-shaft bore from the bottom
+        translate([0, 0, -eps]) intersection() {
+            cylinder(d = shaft_d, h = shaft_depth + eps, $fn = 48);
+            translate([-shaft_d / 2, -shaft_d / 2, 0]) cube([shaft_flat, shaft_d, shaft_depth + eps]);
+        }
+        // clearance for the M7 nut and washer under the knob
+        translate([0, 0, -eps]) cylinder(d = 13, h = 3, $fn = 6);
+        // pointer dimple on top
+        translate([0, knob_d / 2 - 4.5, knob_h - 0.8]) cylinder(d = 2.5, h = 1, $fn = 24);
+    }
+}
+
+// ---------------------------------------------------------------- dummy parts for previews
+module dummies(plate = true, xiao = true) {
+    if (plate) on_plate() {
+        for (c = [0 : sw_cols - 1], r = [0 : sw_rows - 1]) translate([each sw_pos(c, r), 0]) {
+            color("#333") translate([0, 0, -5]) linear_extrude(5) square(13.9, center = true);
+            color("#ddd") translate([0, 0, skin + 5.6]) linear_extrude(7.5, scale = 0.75) square(18, center = true);
+        }
+        color("#123") translate([oled_x, oled_y, top_t - oled_glass_t - 1.6]) linear_extrude(1.6) square([27.3, 27.8], center = true);
+        color("#0af") translate([oled_x, oled_y + oled_glass_dy, top_t - oled_glass_t]) linear_extrude(oled_glass_t) square([26.7, 19.3], center = true);
+        color("#888") translate([enc_x, enc_y, -6.5]) linear_extrude(6.5) square([12, 12.5], center = true);
+        color("#444") translate([enc_x, enc_y, skin + 2.5]) knob();
+    }
+    if (xiao) color("#2a6") translate([0, depth_world - wall - xiao_l / 2 - 0.2, floor_t + xiao_standoff])
+        linear_extrude(1) square([17.5, 21], center = true);
+}
+
+// ---------------------------------------------------------------- output
+if (part == "top") translate([0, 0, top_t]) rotate([180, 0, 0]) top_part();
+else if (part == "parts") {   // all printable parts laid out
+    translate([-60, 0, top_t]) rotate([180, 0, 0]) top_part();
+    translate([60, -depth_world / 2, 0]) bottom_part();
+    translate([0, 75, knob_h]) rotate([180, 0, 0]) knob();
+}
+else if (part == "bottom") bottom_part();
+else if (part == "knob") translate([0, 0, knob_h]) rotate([180, 0, 0]) knob();
+else if (part == "exploded") {
+    color("#5a5f6a") bottom_part();
+    color("#c9ccd3") translate([0, 0, 35]) on_plate() top_part();
+    translate([0, 0, 35]) dummies(xiao = false);
+    dummies(plate = false);
+} else if (part == "cutaway") {
+    // Section at X = cut_x to check internal clearances.
+    difference() {
+        union() {
+            color("#5a5f6a") bottom_part();
+            color("#c9ccd3") on_plate() top_part();
+            dummies();
+        }
+        translate([cut_x, -50, -10]) cube([200, 300, 200]);
+    }
+} else {
+    color("#5a5f6a") bottom_part();
+    color("#c9ccd3", 0.95) on_plate() top_part();
+    dummies();
+}
