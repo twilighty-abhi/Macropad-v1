@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<!-- Realistic product render of the CutPad (Pebble case). Rendered headless by render.sh.
+     Meshes: mesh/*.stl from parts.scad. Three.js loads from a CDN. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>html, body { margin: 0; background: #e9e7e3; overflow: hidden; } canvas { display: block; }</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+
+const P = new URLSearchParams(location.search);
+const W = +(P.get("w") || 1200), H = +(P.get("h") || 750);
+const VIEW = P.get("view") || "hero";
+// Geometry from parts.scad (comp="info")
+const G = { oled_x: 19, oled_y: 27, surf_z: 7, plate_d: 100, front_h: 11, tilt: 18 };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(window.devicePixelRatio || 1);
+renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.VSMShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+scene.environmentIntensity = 0.38;
+
+// Seamless studio backdrop: a soft radial gradient as the background
+{
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 1024;
+  const g = c.getContext("2d");
+  const gr = g.createRadialGradient(512, 420, 60, 512, 520, 760);
+  gr.addColorStop(0, "#f4f2ee"); gr.addColorStop(0.55, "#e3e0da"); gr.addColorStop(1, "#c9c5be");
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+
+// Model in OpenSCAD units (mm, Z up) → a group rotated to Y up.
+const model = new THREE.Group();
+model.rotation.x = -Math.PI / 2;
+scene.add(model);
+
+// Floor that only shows shadows, blended into the backdrop
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.ShadowMaterial({ opacity: 0.2 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.01; floor.receiveShadow = true;
+scene.add(floor);
+
+// Lights: big soft key from upper left, fill from the right, rim from behind
+const key = new THREE.DirectionalLight(0xfff4e8, 3.2);
+key.position.set(-210, 230, -150);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.radius = 14; key.shadow.blurSamples = 24;
+
+key.shadow.bias = -0.0008; key.shadow.normalBias = 0.4;
+Object.assign(key.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 50, far: 700 });
+key.shadow.camera.updateProjectionMatrix();
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xeef3ff, 0.9); fill.position.set(160, 140, 260); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 0.7); rim.position.set(200, 120, -220); scene.add(rim);
+
+// Faint print texture (layer lines + grain) for the PLA parts, as a bump map
+function plaBump() {
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d"); const img = g.createImageData(512, 512);
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+    const line = (y % 4 < 2) ? 140 : 116;            // layer lines
+    const v = line + (Math.random() - 0.5) * 26;      // grain
+    const i = (y * 512 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const bump = plaBump();
+
+const mats = {
+  shell: new THREE.MeshPhysicalMaterial({ color: 0xf1efe9, roughness: 0.62, sheen: 0.25, sheenRoughness: 0.8,
+    sheenColor: 0xffffff, bumpMap: bump, bumpScale: 0.035 }),
+  top: new THREE.MeshPhysicalMaterial({ color: 0xf3f1ec, roughness: 0.55, clearcoat: 0.08, clearcoatRoughness: 0.6,
+    bumpMap: bump, bumpScale: 0.02 }),
+  caps: new THREE.MeshPhysicalMaterial({ color: 0x34373c, roughness: 0.78, sheen: 0.4, sheenColor: 0x8a8f99, sheenRoughness: 0.9 }),
+  switches: new THREE.MeshPhysicalMaterial({ color: 0x18191b, roughness: 0.6 }),
+  knob: new THREE.MeshPhysicalMaterial({ color: 0x1c1d1f, roughness: 0.38, metalness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
+};
+
+// Triplanar-ish UVs from world XY/XZ so the bump map has a scale in mm
+function planarUV(geo, scale) {
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u, v;
+    if (az >= ax && az >= ay) { u = p.getX(i); v = p.getY(i); }
+    else if (ax >= ay) { u = p.getY(i); v = p.getZ(i); }
+    else { u = p.getX(i); v = p.getZ(i); }
+    uv[2 * i] = u * scale; uv[2 * i + 1] = v * scale;
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+}
+
+function load(name) {
+  return new Promise((res, rej) => new STLLoader().load(`mesh/${name}.stl`, geo => {
+    geo.deleteAttribute("normal");
+    geo = mergeVertices(geo, 1e-3);
+    geo.computeVertexNormals();
+    // keep hard edges crisp: recompute flat normals where faces meet at sharp angles
+    geo = geo.toNonIndexed(); geo.computeVertexNormals();
+    smoothNormals(geo, 32);
+    planarUV(geo, 1 / 1.6);
+    const m = new THREE.Mesh(geo, mats[name]);
+    m.castShadow = true; m.receiveShadow = true;
+    model.add(m); res(m);
+  }, undefined, rej));
+}
+
+// Angle-limited smooth normals (like a crease angle) on a non-indexed geometry
+function smoothNormals(geo, creaseDeg) {
+  const pos = geo.attributes.position, nrm = geo.attributes.normal;
+  const cos = Math.cos(creaseDeg * Math.PI / 180);
+  const key = i => `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+  const faceN = [];
+  for (let f = 0; f < pos.count / 3; f++) {
+    const a = new THREE.Vector3().fromBufferAttribute(pos, 3 * f), b = new THREE.Vector3().fromBufferAttribute(pos, 3 * f + 1),
+          c = new THREE.Vector3().fromBufferAttribute(pos, 3 * f + 2);
+    faceN.push(new THREE.Vector3().subVectors(c, b).cross(new THREE.Vector3().subVectors(a, b)).normalize());
+  }
+  const groups = new Map();
+  for (let i = 0; i < pos.count; i++) { const k = key(i); (groups.get(k) || groups.set(k, []).get(k)).push(i); }
+  const out = new Float32Array(pos.count * 3);
+  for (const idx of groups.values()) {
+    for (const i of idx) {
+      const fn = faceN[Math.floor(i / 3)], acc = new THREE.Vector3();
+      for (const j of idx) { const gn = faceN[Math.floor(j / 3)]; if (fn.dot(gn) >= cos) acc.add(gn); }
+      acc.normalize(); out[3 * i] = acc.x; out[3 * i + 1] = acc.y; out[3 * i + 2] = acc.z;
+    }
+  }
+  geo.setAttribute("normal", new THREE.BufferAttribute(out, 3));
+}
+
+// ---- OLED: the pad's real UI (CODE profile) drawn at 128x64, shown pixel-exact
+// 5x7 pixel font (6 px advance) standing in for CircuitPython's terminalio font
+const GLYPHS = {
+  A: "01110 10001 10001 11111 10001 10001 10001", C: "01110 10001 10000 10000 10000 10001 01110",
+  D: "11110 10001 10001 10001 10001 10001 11110", E: "11111 10000 10000 11110 10000 10000 11111",
+  F: "11111 10000 10000 11110 10000 10000 10000", H: "10001 10001 10001 11111 10001 10001 10001",
+  I: "01110 00100 00100 00100 00100 00100 01110", L: "10000 10000 10000 10000 10000 10000 11111",
+  M: "10001 11011 10101 10101 10001 10001 10001", N: "10001 10001 11001 10101 10011 10001 10001",
+  O: "01110 10001 10001 10001 10001 10001 01110", P: "11110 10001 10001 11110 10000 10000 10000",
+  R: "11110 10001 10001 11110 10100 10010 10001", S: "01111 10000 10000 01110 00001 00001 11110",
+  T: "11111 00100 00100 00100 00100 00100 00100", U: "10001 10001 10001 10001 10001 10001 01110",
+  V: "10001 10001 10001 10001 10001 01010 00100", "*": "00000 00100 10101 01110 10101 00100 00000",
+};
+// Draws text into a 128x64 bit array like a displayio Label: anchor (ax, ay) at (x, y), scale s
+function text(px, str, x, y, ax, ay, s, on) {
+  const w = (str.length * 6 - 1) * s, h = 7 * s;
+  const x0 = Math.round(x - ax * w), y0 = Math.round(y - ay * h);
+  [...str].forEach((ch, k) => {
+    const rows = (GLYPHS[ch] || "00000 00000 00000 00000 00000 00000 00000").split(" ");
+    rows.forEach((r, ry) => [...r].forEach((b, rx) => {
+      if (b !== "1") return;
+      for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) {
+        const X = x0 + (k * 6 + rx) * s + dx, Y = y0 + ry * s + dy;
+        if (X >= 0 && X < 128 && Y >= 0 && Y < 64) px[Y * 128 + X] = on;
+      }
+    }));
+  });
+}
+
+// ---- OLED: the pad's real UI (CODE profile), positions from firmware/code.py
+function oledTexture() {
+  const px = new Uint8Array(128 * 64);
+  for (let y = 0; y < 11; y++) for (let x = 0; x < 128; x++) px[y * 128 + x] = 1;   // header bar
+  text(px, "CODE", 2, 5, 0, 0.5, 1, 0);
+  text(px, "*VOLUME", 126, 5, 1, 0.5, 1, 0);
+  text(px, "VOLUME", 64, 25, 0.5, 0.5, 2, 1);
+  ["PALETE", "FILES", "TERM", "CMNT", "SEARCH", "DEF"].forEach((t, i) =>
+    text(px, t, 21 + (i % 3) * 43, 48 + Math.floor(i / 3) * 11, 0.5, 0.5, 1, 1));
+  // upscale with a visible pixel grid, slight bloom on lit pixels
+  const S = 12, big = document.createElement("canvas"); big.width = 128 * S; big.height = 64 * S;
+  const b = big.getContext("2d"); b.fillStyle = "#000"; b.fillRect(0, 0, big.width, big.height);
+  b.shadowColor = "rgba(225,240,255,0.55)"; b.shadowBlur = 6;
+  b.fillStyle = "#f2f8ff";
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++)
+    if (px[y * 128 + x]) b.fillRect(x * S + 1, y * S + 1, S - 2, S - 2);
+  const t = new THREE.CanvasTexture(big); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
+}
+
+function oled() {
+  // plate space → world: translate(0,0,front_h) · rotX(tilt) · translate(0,plate_d/2,0)
+  const plate = new THREE.Group();
+  plate.position.set(0, 0, G.front_h);
+  plate.rotation.x = G.tilt * Math.PI / 180;
+  const inner = new THREE.Group(); inner.position.set(0, G.plate_d / 2, 0); plate.add(inner);
+  // black glass (slightly glossy, reflects the studio)
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 18.9),
+    new THREE.MeshPhysicalMaterial({ color: 0x050607, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03 }));
+  glass.position.set(G.oled_x, G.oled_y, G.surf_z + 0.02);
+  inner.add(glass);
+  // active area 21.7 x 10.9 mm, a little toward the far edge as on the real module
+  const tex = oledTexture();
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(21.7, 10.85),
+    new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.6,
+      roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, transparent: false }));
+  scr.position.set(G.oled_x, G.oled_y + 1.6, G.surf_z + 0.04);
+  inner.add(scr);
+  model.add(plate);
+}
+
+await Promise.all(["shell", "top", "switches", "caps", "knob"].map(load));
+oled();
+
+// Contact shadow (ambient occlusion under the case)
+{
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d");
+  const gr = g.createRadialGradient(256, 256, 0, 256, 256, 256);
+  gr.addColorStop(0, "rgba(0,0,0,0.5)"); gr.addColorStop(0.5, "rgba(0,0,0,0.42)"); gr.addColorStop(0.68, "rgba(0,0,0,0.14)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c);
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.05; blob.renderOrder = 2;
+  scene.add(blob);
+  window.__blob = blob;
+}
+
+// Centre the model on the floor
+const box = new THREE.Box3().setFromObject(model);
+const ctr = box.getCenter(new THREE.Vector3());
+model.position.x -= ctr.x; model.position.z -= ctr.z; model.position.y -= box.min.y;
+const size = box.getSize(new THREE.Vector3());
+window.__blob.scale.set(size.x * 1.5, size.z * 1.5, 1);
+
+const cam = new THREE.PerspectiveCamera(VIEW === "top" ? 20 : 22, W / H, 10, 3000);
+if (VIEW === "top") { cam.position.set(0, 420, 120); cam.lookAt(0, 0, 8); }
+else { cam.position.set(-125, 160, 262); cam.lookAt(4, 16, 4); }
+
+renderer.render(scene, cam);
+renderer.render(scene, cam);
+document.title = "done";
+window.renderDone = true;
+</script>
+</body>
+</html>

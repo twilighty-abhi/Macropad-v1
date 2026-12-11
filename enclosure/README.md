@@ -30,6 +30,7 @@ OLED mounted flush with the top, and a Seeed XIAO RP2040.
 | `stl/cutpad_knob.stl` | Jog knob for a 6 mm D-shaft, upright |
 | `stl/cutpad_oled_test.stl` | Screen fit test (confirmed to fit) |
 | `render_final.sh` | Re-exports the three STLs and the images above (OpenSCAD 2025 or newer) |
+| `render/` | Realistic product render for the main README (`docs/images/cutpad-render.png`): `render/render.sh` exports the parts with OpenSCAD (`parts.scad`) and renders `render.html` (Three.js, physically based materials, soft shadows, the real OLED UI) in headless Chrome. Needs internet for Three.js. |
 | `stl/styles/`, `renders/styles/`, `renders/variants/`, `renders/soft/`, `renders/knobs/` | Earlier design options; `render_variants.sh` re-renders them |
 
 `part` can be `top`, `bottom`, `knob`, `preview`, `exploded`, `cutaway` (with `cut_x`), `parts`,

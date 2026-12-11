@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/twilighty-abhi/Macropad-v1/security/advisories/new
+    url: https://github.com/twilighty-abhi/cutpad/security/advisories/new
     about: Please report security problems privately, not as a public issue.
   - name: Hardware, firmware and app docs
-    url: https://github.com/twilighty-abhi/Macropad-v1/tree/main/docs
+    url: https://github.com/twilighty-abhi/cutpad/tree/main/docs
     about: Wiring, flashing CircuitPython, installing CutPad.app and editing profiles.
   - name: Guide for AI agents (CLI and MCP)
-    url: https://github.com/twilighty-abhi/Macropad-v1/blob/main/AGENTS.md
+    url: https://github.com/twilighty-abhi/cutpad/blob/main/AGENTS.md
     about: Configuring the pad with the cutpad CLI or its MCP server.

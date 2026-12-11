@@ -6,7 +6,7 @@ CUTPAD is a hobby project. Security fixes go into the latest code on `main` and 
 
 ## Reporting a vulnerability
 
-**Please don't open a public issue for security problems.** Report them privately through GitHub's [private vulnerability reporting](https://github.com/twilighty-abhi/Macropad-v1/security/advisories/new) (the repository's **Security** tab › **Report a vulnerability**).
+**Please don't open a public issue for security problems.** Report them privately through GitHub's [private vulnerability reporting](https://github.com/twilighty-abhi/cutpad/security/advisories/new) (the repository's **Security** tab › **Report a vulnerability**).
 
 Include what's affected (app, CLI, extension or firmware), the version or commit, steps to reproduce and the impact you expect. You should get a first reply within a week. Once a fix is out, we'll credit you in the advisory unless you'd rather stay anonymous.
 

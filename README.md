@@ -2,6 +2,10 @@
 
 **A DIY Stream-Deck-style macropad for the Mac: six keys, a knob and a tiny OLED that change with the app you're in.**
 
+<p align="center">
+  <img src="docs/images/cutpad-render.png" alt="CUTPAD in its 3D-printed Pebble case: six dark keys, a black jog knob and an OLED showing the CODE profile" width="820">
+</p>
+
 CUTPAD is a Seeed XIAO RP2040 running CircuitPython, wired to six mechanical switches, an EC11 rotary encoder and a 128×64 OLED. **CutPad.app**, a native macOS menu-bar app, edits its profiles, switches them as you change apps, mirrors live state (mic, camera, volume) onto the screen, and controls Google Meet and Zoom calls through a small browser extension. AI agents can configure it too, through the `cutpad` CLI or its MCP server.
 
 <p align="center">
@@ -14,7 +18,7 @@ CUTPAD is a Seeed XIAO RP2040 running CircuitPython, wired to six mechanical swi
   <img src="docs/images/pad-agent.png" alt="Pad showing the AGENT profile for coding agents" width="270">
 </p>
 
-> The images above are renders of the app and the pad. **Photos of real builds are very welcome**: open a pull request that adds one to `docs/images/` and links it here.
+> The images above are renders of the pad (its [3D-printed case](enclosure/README.md), rendered by `enclosure/render/render.sh`) and the app. **Photos of real builds are very welcome**: open a pull request that adds one to `docs/images/` and links it here.
 >
 > <!-- PHOTO SLOT: replace this comment with ![A finished CUTPAD build](docs/images/build-photo.jpg) -->
 
@@ -26,7 +30,9 @@ CUTPAD is a Seeed XIAO RP2040 running CircuitPython, wired to six mechanical swi
 - Keys and the knob can have a **double-click** action (tap for UNDO, double-click for REDO), with an adjustable double-click speed.
 - Keys can need a **double tap** (for LEAVE, QUIT and the like), show **live labels** (mic, camera, speaker mute, clock), and fire key chords, media keys, typed text, J/K/L shuttle, profile switches or multi-step macros.
 - Profiles live on the pad, so it keeps working when the app isn't running. The NeoPixel shows each profile's colour.
-- A boot animation, and **screen care** against OLED burn-in: the screen dims, runs a screensaver (snake, pong, game of life, matrix rain, fireworks and more, or cycle through them) and turns off when idle, and sleeps with your Mac's display.
+- A boot animation, and **screen care** against OLED burn-in: the screen dims, runs a screensaver (snake, pong, game of life, matrix rain, fireworks and more, or cycle through them) and turns off when idle.
+- **When your Mac sleeps or locks**, the pad shows an **About** screen: who made it, plus nerdy live facts about the device (RP2040 clock, CPU temperature, uptime, free RAM, key presses and knob clicks since boot). Any screensaver can be picked instead.
+- **No disk on your Mac**: the pad hides its CIRCUITPY drive and gets profiles over USB serial, checked with a CRC, so there's no "Disk Not Ejected Properly" warning. `cutpad drive` shows the drive for firmware updates.
 
 **CutPad.app (macOS 14+)**
 - Stream-Deck-style editor: pick a key on a picture of the pad, edit it, and **drag actions from a searchable library** of about 280 presets (media, system, apps, websites, meetings, editing apps and more).
@@ -79,9 +85,9 @@ The protocol and the profile schema are specified in [spec/SPEC.md](spec/SPEC.md
 | 6× MX-style mechanical switches + keycaps | Wired active-low to GND |
 | EC11 rotary encoder with push switch + knob | |
 | SSD1306 0.96" 128×64 I2C OLED | Address 0x3C |
-| Hook-up wire; optional case or PCB | |
+| Hook-up wire; optional case or PCB | A 3D-printable case is in [`enclosure/`](enclosure/README.md) |
 
-Pinout, wiring diagram and assembly tips: **[docs/hardware.md](docs/hardware.md)**.
+Pinout, a colour-coded [wiring diagram](docs/images/wiring.png) and assembly tips: **[docs/hardware.md](docs/hardware.md)**.
 
 ## Quick start
 
@@ -96,8 +102,8 @@ Details and troubleshooting: **[docs/firmware.md](docs/firmware.md)**.
 Needs macOS 14 or later and Xcode or the Command Line Tools.
 
 ```sh
-git clone https://github.com/twilighty-abhi/Macropad-v1.git
-cd Macropad-v1/app
+git clone https://github.com/twilighty-abhi/cutpad.git
+cd cutpad/app
 ./build_app.sh --install
 ```
 
@@ -180,12 +186,13 @@ cutpad undo
 
 | Path | What |
 |---|---|
-| `firmware/` | CircuitPython firmware: `code.py`, `boot.py`, `profiles.json` |
+| `firmware/` | CircuitPython firmware: `code.py`, `boot.py`, `profiles.json`, and the precompiled modules (`screensaver`, `profile_loader`, `padfs`) |
 | `app/` | CutPad.app (SwiftUI, Swift Package). `build_app.sh` builds, tests, packages and installs; `packaging/` holds the DMG, icon and uninstall scripts |
 | `cli/` | The `cutpad` CLI and MCP server (Swift, Foundation only) |
 | `extension/` | CutPad Meeting Bridge, a Manifest V3 extension for Google Meet and Zoom web |
 | `spec/` | `SPEC.md`, the contract between firmware, app, extension and CLI; `make_defaults.py` generates `profiles.default.json` |
 | `docs/` | Hardware, firmware, app and profile guides, and images |
+| `enclosure/` | The 3D-printed "Pebble" case (OpenSCAD source, STLs) and `render/`, the realistic product render |
 | `backup/` | The original v1 "OLED Macro Station" firmware, kept for reference |
 | `AGENTS.md` | Guide for AI agents and scripts |
 
@@ -214,7 +221,8 @@ python3 spec/make_defaults.py
 
 | Problem | Try |
 |---|---|
-| The app says the pad isn't connected | Make sure `boot.py` is on CIRCUITPY and you replugged the pad after copying it; the app needs the second (data) serial port. Use a data USB cable. |
+| The app says the pad isn't connected | Make sure `boot.py` is on CIRCUITPY and you replugged the pad after copying it; the app needs the second (data) serial port. Use a data USB cable. If macOS asks "Allow accessory to connect?", click Allow. |
+| I need the CIRCUITPY drive (firmware update) | `cutpad drive`, Settings › Device › Show CIRCUITPY Drive, or hold the knob while plugging the pad in. Replug to hide it again. |
 | OLED stays blank | Check SDA = D4, SCL = D5, 3V3 and GND, and that the display is at address 0x3C. Open the serial console to see the error. |
 | `PROFILE ERR` on the pad | `profiles.json` has a problem; the pad keeps working with what it could load. The app's Device pane shows the `ERR` lines. |
 | Mac actions show `NO APP` | CutPad.app isn't running or isn't connected. |

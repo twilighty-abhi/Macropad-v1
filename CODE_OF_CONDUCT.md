@@ -17,7 +17,7 @@ These rules apply in all project spaces (issues, pull requests, discussions) and
 
 If someone's behaviour worries you, contact the maintainer privately:
 
-- through GitHub's [private vulnerability reporting](https://github.com/twilighty-abhi/Macropad-v1/security/advisories/new) form, which only the maintainers can read (fine to use for conduct reports too), or
+- through GitHub's [private vulnerability reporting](https://github.com/twilighty-abhi/cutpad/security/advisories/new) form, which only the maintainers can read (fine to use for conduct reports too), or
 - by opening an issue that asks for a private contact, without details.
 
 All reports are handled confidentially. Maintainers may remove, edit or reject contributions, and warn or ban participants, following the [enforcement guidelines](https://www.contributor-covenant.org/version/2/1/code_of_conduct/#enforcement-guidelines) of the Contributor Covenant.

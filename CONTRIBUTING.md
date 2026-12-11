@@ -4,7 +4,7 @@ Thanks for your interest! Bug reports, profiles for new apps, hardware builds, d
 
 ## Ways to help
 
-- **Report a bug** or **suggest a feature** with the [issue templates](https://github.com/twilighty-abhi/Macropad-v1/issues/new/choose).
+- **Report a bug** or **suggest a feature** with the [issue templates](https://github.com/twilighty-abhi/cutpad/issues/new/choose).
 - **Share your build:** photos, a case design or a PCB for `docs/`.
 - **Add presets or profiles** for apps you use: library actions live in `app/Sources/CutPad/PresetLibrary.swift`, the factory profiles in `spec/make_defaults.py`.
 - **Keep the meeting bridge working:** Meet and Zoom change their markup now and then; the button labels it looks for are at the top of `extension/content/detect.js`.
@@ -24,8 +24,8 @@ For anything bigger than a small fix, please open an issue first so we can agree
 ## Setting up
 
 ```sh
-git clone https://github.com/twilighty-abhi/Macropad-v1.git
-cd Macropad-v1
+git clone https://github.com/twilighty-abhi/cutpad.git
+cd cutpad
 ```
 
 You need macOS 14+ with Xcode or the Command Line Tools, Python 3 and, for the extension tests, Node.js 22 or later. A pad is only needed for firmware work and end-to-end testing.
