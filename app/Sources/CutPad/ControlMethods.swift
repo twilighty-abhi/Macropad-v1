@@ -264,12 +264,14 @@ final class ControlMethods {
             if p.id == old { p.id = new }
             p.onEnter = p.onEnter.map(fix)
             p.knob.press = fix(p.knob.press)
+            p.knob.doublePress = p.knob.doublePress.map(fix)
             p.knob.turn.left = fix(p.knob.turn.left)
             p.knob.turn.right = fix(p.knob.turn.right)
             p.knob.turn.fastLeft = p.knob.turn.fastLeft.map(fix)
             p.knob.turn.fastRight = p.knob.turn.fastRight.map(fix)
             for k in p.keys.indices {
                 p.keys[k].tap = fix(p.keys[k].tap)
+                p.keys[k].double = p.keys[k].double.map(fix)
                 if var h = p.keys[k].hold { h.left = fix(h.left); h.right = fix(h.right); p.keys[k].hold = h }
             }
             d.profiles[j] = p
@@ -287,9 +289,23 @@ final class ControlMethods {
         let slot = try p.slot("slot")
         let prof = store.doc.profiles[i]
         switch slot {
-        case .key(let k): return Self.json(prof.keys[k])
-        case .knob: return Self.json(prof.knob)
+        case .key(let k): return Self.slotJSON(prof.keys[k])
+        case .knob: return Self.slotJSON(prof.knob)
         }
+    }
+
+    /// Slot JSON for slots.get / slots.set replies: like the file, plus the double-click fields
+    /// spelled out even when unset (the file omits them), so clients always see them.
+    static func slotJSON(_ k: Key) -> Any {
+        guard var o = json(k) as? [String: Any] else { return json(k) }
+        if o["double"] == nil { o["double"] = NSNull() }
+        if o["doubleToast"] == nil { o["doubleToast"] = "" }
+        return o
+    }
+    static func slotJSON(_ k: Knob) -> Any {
+        guard var o = json(k) as? [String: Any] else { return json(k) }
+        if o["doublePress"] == nil { o["doublePress"] = NSNull() }
+        return o
     }
 
     func slotsSet(_ p: Params) throws -> Any {
@@ -335,7 +351,7 @@ final class ControlMethods {
             }
             d.profiles[i].keys[k] = key
             try commit("slots.set", d)
-            return Self.json(store.doc.profiles[i].keys[k])
+            return Self.slotJSON(store.doc.profiles[i].keys[k])
         case .knob:
             if keyRaw != nil { throw ControlError.bad("slot knob is the knob: use knob, not key") }
             if toast != nil { throw ControlError.bad("the knob has no toast") }
@@ -352,7 +368,7 @@ final class ControlMethods {
             if let label { knob.label = label }
             d.profiles[i].knob = knob
             try commit("slots.set", d)
-            return Self.json(store.doc.profiles[i].knob)
+            return Self.slotJSON(store.doc.profiles[i].knob)
         }
     }
 

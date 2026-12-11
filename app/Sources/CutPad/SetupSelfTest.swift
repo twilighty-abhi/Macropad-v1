@@ -242,11 +242,16 @@ extension SelfTest {
         model.store.doc.profiles[0].keys[0].label = "OK"
         _ = await waitUntil(3) { model.syncStatus == .synced }
 
-        let size = WindowTracker.settingsSize
-        snapshot(GeneralSettings().environmentObjects(model), size: size, to: dir.appendingPathComponent("settings-general.png"))
-        snapshot(MeetingSettings().environmentObjects(model), size: size, to: dir.appendingPathComponent("settings-meetings.png"))
-        snapshot(PadSettings().environmentObjects(model), size: size, to: dir.appendingPathComponent("settings-pad.png"))
-        snapshot(DeviceSettings().environmentObjects(model), size: size, to: dir.appendingPathComponent("settings-device.png"))
+        // Every settings page as the app shows it: inside the main window, opened the way the
+        // "Settings…" items do (EditorNav), with the app's real environment objects. A page that
+        // reads an @EnvironmentObject MainWindow doesn't provide crashes here.
+        for page in SettingsPage.allCases {
+            EditorNav.shared.request = .init(profileID: "", slot: nil, settings: page)
+            let url = dir.appendingPathComponent("settings-\(page.rawValue).png")
+            try? FileManager.default.removeItem(at: url)
+            snapshot(MainWindow().environmentObjects(model), size: NSSize(width: 1100, height: 760), to: url)
+            check(FileManager.default.fileExists(atPath: url.path), "settings page \(page.rawValue) renders in the main window")
+        }
         print("        rendered setup/menu/settings to \(dir.path)")
     }
 

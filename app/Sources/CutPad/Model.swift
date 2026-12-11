@@ -1,5 +1,8 @@
 // profiles.json model. Mirrors spec/SPEC.md §2 exactly. Nullable fields are always
 // written as explicit `null` so a load/save round trip of the default file is lossless.
+// Exception: the optional double-click fields (key `double`/`doubleToast`, knob
+// `doublePress`) are only written when set, so files (and the pad's copy) that don't use
+// them stay byte-identical to before.
 import Foundation
 
 // MARK: - Generic JSON (used to preserve unknown action types)
@@ -163,6 +166,8 @@ struct Settings: Codable, Hashable {
     var brightness: Double = 0.15
     var fastSpinMs: Int = 35
     var knobTapMs: Int = 450
+    /// Double-click window: first release → second press (ms). Only keys/knob with a double action wait.
+    var doubleTapMs: Int = 300
     var fallbackProfile: String = "desktop"
     var autoMeeting: Bool = true
     var meetingUrls: [String: String] = ["meet.google.com": "meet", "zoom.us": "zoom-web", "app.zoom.us": "zoom-web"]
@@ -179,6 +184,7 @@ struct Settings: Codable, Hashable {
     static let screenDimRange = 0...3600
     static let screenSleepRange = 0...7200
     static let screenOffRange = 0...86400
+    static let doubleTapRange = 150...800
 
     init() {}
 
@@ -188,6 +194,7 @@ struct Settings: Codable, Hashable {
         brightness = try c.decodeIfPresent(Double.self, forKey: .brightness) ?? d.brightness
         fastSpinMs = try c.decodeIfPresent(Int.self, forKey: .fastSpinMs) ?? d.fastSpinMs
         knobTapMs = try c.decodeIfPresent(Int.self, forKey: .knobTapMs) ?? d.knobTapMs
+        doubleTapMs = try c.decodeIfPresent(Int.self, forKey: .doubleTapMs) ?? d.doubleTapMs
         fallbackProfile = try c.decodeIfPresent(String.self, forKey: .fallbackProfile) ?? d.fallbackProfile
         autoMeeting = try c.decodeIfPresent(Bool.self, forKey: .autoMeeting) ?? d.autoMeeting
         meetingUrls = try c.decodeIfPresent([String: String].self, forKey: .meetingUrls) ?? d.meetingUrls
@@ -233,15 +240,26 @@ struct Knob: Codable, Hashable {
     var label: String = "VOL"
     var turn = Turn()
     var press: Action = .none
+    /// Double-press of the knob button (nil = none; then a press fires at once).
+    var doublePress: Action? = nil
+    private enum CodingKeys: String, CodingKey { case label, turn, press, doublePress }
 
-    init(label: String = "VOL", turn: Turn = Turn(), press: Action = .none) {
-        self.label = label; self.turn = turn; self.press = press
+    init(label: String = "VOL", turn: Turn = Turn(), press: Action = .none, doublePress: Action? = nil) {
+        self.label = label; self.turn = turn; self.press = press; self.doublePress = doublePress
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
         turn = try c.decodeIfPresent(Turn.self, forKey: .turn) ?? Turn()
         press = try c.decodeIfPresent(Action.self, forKey: .press) ?? .none
+        doublePress = try c.decodeIfPresent(Action.self, forKey: .doublePress)
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(label, forKey: .label)
+        try c.encode(turn, forKey: .turn)
+        try c.encode(press, forKey: .press)
+        try c.encodeIfPresent(doublePress, forKey: .doublePress)   // omitted when unset
     }
 }
 
@@ -263,12 +281,22 @@ struct Key: Codable, Hashable {
     var hold: Hold? = nil
     var confirm: Bool = false
     var bind: String? = nil
-    private enum CodingKeys: String, CodingKey { case label, toast, tap, hold, confirm, bind }
+    /// Double-click action (nil = none). With one, a single tap waits `doubleTapMs` before firing.
+    var double: Action? = nil
+    /// Toast for the double click ("" = "<LABEL> X2" on the pad).
+    var doubleToast: String = ""
+    private enum CodingKeys: String, CodingKey { case label, toast, tap, hold, confirm, bind, double, doubleToast }
 
     init(label: String = "", toast: String = "", tap: Action = .none, hold: Hold? = nil,
-         confirm: Bool = false, bind: String? = nil) {
+         confirm: Bool = false, bind: String? = nil, double: Action? = nil, doubleToast: String = "") {
         self.label = label; self.toast = toast; self.tap = tap; self.hold = hold
-        self.confirm = confirm; self.bind = bind
+        self.confirm = confirm; self.bind = bind; self.double = double; self.doubleToast = doubleToast
+    }
+
+    /// The toast the pad shows for a double click: `doubleToast`, else "<LABEL> X2" cut to 10.
+    var effectiveDoubleToast: String {
+        if !doubleToast.isEmpty { return doubleToast }
+        return String(((label.isEmpty ? "KEY" : label) + " X2").prefix(Limits.toast))
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -278,6 +306,8 @@ struct Key: Codable, Hashable {
         hold = try c.decodeIfPresent(Hold.self, forKey: .hold)
         confirm = try c.decodeIfPresent(Bool.self, forKey: .confirm) ?? false
         bind = try c.decodeIfPresent(String.self, forKey: .bind)
+        double = try c.decodeIfPresent(Action.self, forKey: .double)
+        doubleToast = try c.decodeIfPresent(String.self, forKey: .doubleToast) ?? ""
     }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -287,6 +317,8 @@ struct Key: Codable, Hashable {
         try c.encode(hold, forKey: .hold)             // explicit null
         try c.encode(confirm, forKey: .confirm)
         try c.encode(bind, forKey: .bind)             // explicit null
+        try c.encodeIfPresent(double, forKey: .double)            // omitted when unset
+        if !doubleToast.isEmpty { try c.encode(doubleToast, forKey: .doubleToast) }
     }
 }
 

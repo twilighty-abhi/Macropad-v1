@@ -83,7 +83,12 @@ final class PresetCatalog: ObservableObject {
 @MainActor
 final class EditorNav: ObservableObject {
     static let shared = EditorNav()
-    struct Request: Equatable { var profileID: String; var slot: Slot? }
+    struct Request: Equatable {
+        var profileID: String
+        var slot: Slot?
+        /// Open this settings page instead of a profile.
+        var settings: SettingsPage?
+    }
     @Published var request: Request?
     private init() {}
 }

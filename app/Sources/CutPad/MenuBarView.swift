@@ -41,6 +41,26 @@ struct MenuBarContent: View {
         }
         .disabled(!link.connected)
 
+        Menu("Screensaver") {
+            // Edits the settings like the Screen pane, so the change autosaves and syncs to the pad.
+            Picker("Screensaver", selection: $store.doc.settings.screenSaver) {
+                ForEach(Settings.screenSavers, id: \.self) { Text(ScreenSettingsSection.saverNames[$0] ?? $0).tag($0) }
+                if !Settings.screenSavers.contains(store.doc.settings.screenSaver) {
+                    Text("Unknown “\(store.doc.settings.screenSaver)”").tag(store.doc.settings.screenSaver)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Divider()
+            Button("Preview on Pad") { link.previewSaver(store.doc.settings.screenSaver) }
+                .disabled(!link.connected || store.doc.settings.screenSaver == "off"
+                          || !Settings.screenSavers.contains(store.doc.settings.screenSaver))
+            Button("Sleep Pad Screen Now") { link.sleepPadScreen() }
+                .disabled(!link.connected || link.padAsleep)
+            Divider()
+            Button("Screen Settings…") { showScreenSettings() }
+        }
+
         // Meeting controls (only during a call the extension reports).
         if let call = bridge.activeCall {
             Divider()
@@ -115,6 +135,11 @@ struct MenuBarContent: View {
         if link.connected { return "CutPad connected" }
         if link.portOpen { return "CutPad: waiting for the pad…" }
         return "Pad not connected"
+    }
+
+    /// Main window on the Screen & Screensaver settings page.
+    private func showScreenSettings() {
+        WindowTracker.shared.showSettings(model, page: .screen)
     }
 
     /// Editor on the profile the pad shows (or the first profile if the pad isn't connected).

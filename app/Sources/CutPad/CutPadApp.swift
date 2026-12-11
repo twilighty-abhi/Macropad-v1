@@ -45,8 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// Owns the editor and Settings windows. They are AppKit windows built on demand and torn
-/// down when closed, so their SwiftUI view trees (tens of MB) are released instead of being
+/// Owns the main window (profile editor + settings pages) and the Setup window. They are
+/// AppKit windows built on demand and torn down when closed, so their SwiftUI view trees (tens of MB) are released instead of being
 /// kept by `Window`/`Settings` scenes for the rest of the session. Shows a Dock icon while a
 /// CutPad window is open and goes back to an accessory (menu-bar-only) app when none is.
 @MainActor
@@ -71,39 +71,12 @@ final class WindowTracker: NSObject, NSWindowDelegate {
         model.setWindowOpen(true)
     }
 
-    func showSettings(_ model: AppModel) {
-        if bringToFront("settings") { return }
-        // Same look as a SwiftUI Settings scene: toolbar tabs, window titled after the tab.
-        let tabs = SettingsTabs()
-        tabs.tabStyle = .toolbar
-        func tab<V: View>(_ title: String, _ symbol: String, _ v: V) {
-            let c = NSHostingController(rootView: v.frame(width: Self.settingsSize.width, height: Self.settingsSize.height).environmentObjects(model))
-            let item = NSTabViewItem(viewController: c)
-            item.label = title
-            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
-            tabs.addTabViewItem(item)
-        }
-        tab("General", "gearshape", GeneralSettings())
-        tab("Meetings", "video", MeetingSettings())
-        tab("Pad", "dial.medium", PadSettings())
-        tab("Device", "cable.connector", DeviceSettings())
-        let w = makeWindow("settings", tabs, size: Self.settingsSize,
-                           style: [.titled, .closable, .miniaturizable])
-        w.toolbarStyle = .preference
-        w.title = tabs.tabViewItems.first?.label ?? "Settings"
-        if !w.setFrameUsingName("CutPadSettingsWindow") { w.center() }
-        w.setFrameAutosaveName("CutPadSettingsWindow")
-        present("settings", w)
-    }
-
-    static let settingsSize = NSSize(width: 600, height: 520)
-
-    /// Opens Settings on a tab ("General", "Meetings", "Pad", "Device").
-    func showSettings(_ model: AppModel, tab: String) {
-        showSettings(model)
-        guard let tabs = windows["settings"]?.contentViewController as? NSTabViewController,
-              let i = tabs.tabViewItems.firstIndex(where: { $0.label == tab }) else { return }
-        tabs.selectedTabViewItemIndex = i
+    /// Settings are pages of the main window (sidebar "Settings" group); there is no separate
+    /// Settings window. Opens the main window on `page`.
+    func showSettings(_ model: AppModel, page: SettingsPage = .general) {
+        EditorNav.shared.request = .init(profileID: "", slot: nil, settings: page)
+        showMainWindow(model)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     /// The Setup checklist (first launch, menu bar "Setup…").
@@ -176,14 +149,6 @@ final class WindowTracker: NSObject, NSWindowDelegate {
                 if self.open.isEmpty { NSApp.setActivationPolicy(.accessory) }
             }
         }
-    }
-}
-
-/// Settings tabs; the window is titled after the selected tab, like a SwiftUI Settings scene.
-final class SettingsTabs: NSTabViewController {
-    override func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
-        super.tabView(tabView, didSelect: item)
-        if let l = item?.label { view.window?.title = l }
     }
 }
 

@@ -213,12 +213,14 @@ final class ProfileStore: ObservableObject {
             var p = d.profiles[j]
             p.onEnter = p.onEnter.map(fix)
             p.knob.press = fix(p.knob.press)
+            p.knob.doublePress = p.knob.doublePress.map(fix)
             p.knob.turn.left = fix(p.knob.turn.left)
             p.knob.turn.right = fix(p.knob.turn.right)
             p.knob.turn.fastLeft = p.knob.turn.fastLeft.map(fix)
             p.knob.turn.fastRight = p.knob.turn.fastRight.map(fix)
             for k in p.keys.indices {
                 p.keys[k].tap = fix(p.keys[k].tap)
+                p.keys[k].double = p.keys[k].double.map(fix)
                 if var h = p.keys[k].hold { h.left = fix(h.left); h.right = fix(h.right); p.keys[k].hold = h }
             }
             d.profiles[j] = p

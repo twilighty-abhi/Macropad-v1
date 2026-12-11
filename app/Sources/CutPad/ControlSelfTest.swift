@@ -203,6 +203,46 @@ extension SelfTest {
         r = await rpc("slots.get", ["profile": tid, "slot": 2])
         check(dict(r)["label"] as? String == "OOPS", "control: slots.get", "\(r)")
 
+        // Double click: key.double / doubleToast and knob.doublePress through slots.set / slots.get.
+        let dbl = Action.keys(["CMD", "SHIFT", "Z"])
+        r = await rpc("slots.set", ["profile": tid, "slot": 4, "key": [
+            "label": "UNDO", "tap": ["type": "keys", "keys": ["CMD", "Z"]],
+            "double": ["type": "keys", "keys": ["CMD", "SHIFT", "Z"]], "doubleToast": "REDO"]])
+        check(store.profile(id: tid)?.keys[3].double == dbl && store.profile(id: tid)?.keys[3].doubleToast == "REDO"
+              && (dict(r)["double"] as? [String: Any])?["type"] as? String == "keys" && dict(r)["doubleToast"] as? String == "REDO",
+              "control: slots.set key with double", "\(r)")
+        r = await rpc("slots.get", ["profile": tid, "slot": 4])
+        check((dict(r)["double"] as? [String: Any])?["keys"] as? [String] == ["CMD", "SHIFT", "Z"] && dict(r)["doubleToast"] as? String == "REDO",
+              "control: slots.get returns double", "\(r)")
+        r = await rpc("slots.get", ["profile": tid, "slot": 5])
+        check(dict(r)["double"] is NSNull && dict(r)["doubleToast"] as? String == "", "control: slots.get spells out unset double", "\(r)")
+        r = await rpc("slots.set", ["profile": tid, "slot": 4, "label": "UNDO2"])
+        check(store.profile(id: tid)?.keys[3].double == dbl && store.profile(id: tid)?.keys[3].label == "UNDO2",
+              "control: slots.set label keeps double", "\(r)")
+        var withConfirm = (await rpc("slots.get", ["profile": tid, "slot": 4]))["result"] as? [String: Any] ?? [:]
+        withConfirm["confirm"] = true
+        r = await rpc("slots.set", ["profile": tid, "slot": 4, "key": withConfirm])
+        check(code(r) == 2 && store.profile(id: tid)?.keys[3].confirm == false, "control: double + confirm → 2", "\(r)")
+        r = await rpc("slots.set", ["profile": tid, "slot": 4, "key": ["tap": ["type": "none"], "double": ["type": "none"], "doubleToast": "WAY TOO LONG"]])
+        check(code(r) == 2, "control: doubleToast > 10 → 2", "\(r)")
+        r = await rpc("slots.set", ["profile": tid, "slot": "knob", "knob": [
+            "label": "SCROLL", "turn": ["left": ["type": "none"], "right": ["type": "none"]], "press": ["type": "media", "code": "PLAY_PAUSE"],
+            "doublePress": ["type": "media", "code": "MUTE"]]])
+        check(store.profile(id: tid)?.knob.doublePress == .media("MUTE")
+              && (dict(r)["doublePress"] as? [String: Any])?["code"] as? String == "MUTE", "control: slots.set knob with doublePress", "\(r)")
+        r = await rpc("slots.set", ["profile": tid, "slot": "knob", "label": "SCR"])
+        r = await rpc("slots.get", ["profile": tid, "slot": "knob"])
+        check((dict(r)["doublePress"] as? [String: Any])?["code"] as? String == "MUTE" && dict(r)["label"] as? String == "SCR",
+              "control: slots.get knob keeps doublePress", "\(r)")
+        r = await rpc("slots.swap", ["profile": tid, "a": 4, "b": 5])
+        check(store.profile(id: tid)?.keys[4].double == dbl && store.profile(id: tid)?.keys[3].double == nil, "control: slots.swap moves double")
+        r = await rpc("slots.clear", ["profile": tid, "slot": 5])
+        check(store.profile(id: tid)?.keys[4] == Key(), "control: slots.clear drops double")
+        r = await rpc("settings.set", ["settings": ["doubleTapMs": 450]])
+        check(dict(r)["doubleTapMs"] as? Int == 450 && store.doc.settings.doubleTapMs == 450, "control: settings.set doubleTapMs", "\(r)")
+        r = await rpc("settings.set", ["settings": ["doubleTapMs": 900]])
+        check(code(r) == 2 && store.doc.settings.doubleTapMs == 450, "control: settings.set doubleTapMs 900 → 2", "\(r)")
+
         // swap / clear
         let k0 = store.profile(id: tid)!.keys[0], k1 = store.profile(id: tid)!.keys[1]
         r = await rpc("slots.swap", ["profile": tid, "a": 1, "b": 2])

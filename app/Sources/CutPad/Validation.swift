@@ -88,6 +88,7 @@ enum Validator {
             checkAction(p.knob.turn.fastLeft, "knob fast left", .knob)
             checkAction(p.knob.turn.fastRight, "knob fast right", .knob)
             checkAction(p.knob.press, "knob press", .knob)
+            checkAction(p.knob.doublePress, "knob double-press", .knob)
 
             for (i, k) in p.keys.enumerated() {
                 let s = Slot.key(i), n = "B\(i + 1)"
@@ -100,6 +101,11 @@ enum Validator {
                     checkAction(h.left, "\(n) hold left", s)
                     checkAction(h.right, "\(n) hold right", s)
                 }
+                if let d = k.double {
+                    if k.confirm { err("\(tag) \(n): has a double-click action and “require double tap”; confirm already uses double tap, so turn one off", s) }
+                    checkAction(d, "\(n) double-click", s)
+                }
+                if k.doubleToast.count > Limits.toast { err("\(tag) \(n): double-click toast is longer than \(Limits.toast) chars", s) }
             }
         }
 
@@ -111,6 +117,9 @@ enum Validator {
         }
         if !(0...1).contains(s.brightness) { out.append(Issue(severity: .error, message: "Settings: brightness must be 0…1")) }
         func settingErr(_ m: String) { out.append(Issue(severity: .error, message: "Settings: " + m)) }
+        if !Settings.doubleTapRange.contains(s.doubleTapMs) {
+            settingErr("doubleTapMs must be \(Settings.doubleTapRange.lowerBound)…\(Settings.doubleTapRange.upperBound) ms")
+        }
         if !Settings.screenDimRange.contains(s.screenDimSec) { settingErr("screenDimSec must be 0…3600 seconds") }
         if !Settings.screenSleepRange.contains(s.screenSleepSec) { settingErr("screenSleepSec must be 0…7200 seconds") }
         if !Settings.screenOffRange.contains(s.screenOffSec) { settingErr("screenOffSec must be 0…86400 seconds") }

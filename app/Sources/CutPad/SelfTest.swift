@@ -81,6 +81,71 @@ enum SelfTest {
 
     // MARK: Model
 
+    /// Double click: key.double / doubleToast, knob.doublePress, settings.doubleTapMs.
+    static func doubleClickTests() {
+        let dec = JSONDecoder()
+        // Old JSON without the fields → defaults; and an unset key/knob writes none of them.
+        if let k = try? dec.decode(Key.self, from: Data(#"{"label":"A","tap":{"type":"none"}}"#.utf8)),
+           let kn = try? dec.decode(Knob.self, from: Data(#"{"label":"VOL","press":{"type":"none"}}"#.utf8)),
+           let s = try? dec.decode(Settings.self, from: Data(#"{"brightness":0.2}"#.utf8)) {
+            check(k.double == nil && k.doubleToast == "" && kn.doublePress == nil && s.doubleTapMs == 300,
+                  "double: missing fields → nil / \"\" / 300")
+            let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
+            let ks = (try? enc.encode(k)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            let ns = (try? enc.encode(kn)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            check(!ks.contains("double") && !ns.contains("doublePress"), "double: unset fields are not written", ks + " " + ns)
+            let ss = (try? enc.encode(s)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            check(ss.contains(#""doubleTapMs":300"#), "double: doubleTapMs is always written", ss)
+        } else {
+            check(false, "double: decode old key/knob/settings")
+        }
+        // Explicit null decodes as unset.
+        let nullKey = try? dec.decode(Key.self, from: Data(#"{"label":"A","double":null,"doubleToast":""}"#.utf8))
+        check(nullKey != nil && nullKey?.double == nil, "double: explicit null → nil")
+        // Round trip with values set.
+        var k = Key(label: "UNDO", toast: "UNDO", tap: .keys(["CMD", "Z"]))
+        k.double = .keys(["CMD", "SHIFT", "Z"]); k.doubleToast = "REDO"
+        let kn = Knob(label: "VOL", turn: Turn(), press: .media("PLAY_PAUSE"), doublePress: .media("MUTE"))
+        var st = Settings(); st.doubleTapMs = 450
+        let rtK = (try? JSONEncoder().encode(k)).flatMap { try? dec.decode(Key.self, from: $0) }
+        let rtN = (try? JSONEncoder().encode(kn)).flatMap { try? dec.decode(Knob.self, from: $0) }
+        let rtS = (try? JSONEncoder().encode(st)).flatMap { try? dec.decode(Settings.self, from: $0) }
+        check(rtK == k && rtN == kn && rtS == st, "double: key / knob / settings round-trip")
+        check(Key(label: "UNDO").effectiveDoubleToast == "UNDO X2" && Key(label: "LONGER").effectiveDoubleToast == "LONGER X2"
+              && k.effectiveDoubleToast == "REDO", "double: effective toast")
+
+        // Validation.
+        var p = Profile.blank(id: "dbl", name: "DBL")
+        var doc = ProfilesDoc(settings: Settings(), profiles: [p])
+        doc.settings.fallbackProfile = "dbl"; doc.settings.meetingDefault = "dbl"; doc.settings.meetingUrls = [:]
+        func errs(_ f: (inout ProfilesDoc) -> Void) -> [String] {
+            var d = doc; f(&d)
+            return Validator.validate(d).filter { $0.severity == .error }.map(\.message)
+        }
+        check(errs { _ in }.isEmpty, "double: blank profile validates", errs { _ in }.joined(separator: "; "))
+        check(errs { $0.profiles[0].keys[0].double = .keys(["CMD", "Z"]) }.isEmpty, "double: key with double validates")
+        let both = errs { $0.profiles[0].keys[0].double = .keys(["CMD", "Z"]); $0.profiles[0].keys[0].confirm = true }
+        check(both.count == 1 && both[0].contains("confirm"), "double: double + confirm → error", both.joined(separator: "; "))
+        check(!errs { $0.profiles[0].keys[0].double = .keys(["CMD", "Z"]); $0.profiles[0].keys[0].doubleToast = "ELEVEN CHAR" }.isEmpty,
+              "double: doubleToast > 10 → error")
+        check(!errs { $0.profiles[0].keys[0].double = .profile("nope") }.isEmpty, "double: double action is checked")
+        check(!errs { $0.profiles[0].knob.doublePress = .profile("nope") }.isEmpty, "double: knob doublePress is checked")
+        check(errs { $0.settings.doubleTapMs = 150 }.isEmpty && errs { $0.settings.doubleTapMs = 800 }.isEmpty,
+              "double: doubleTapMs 150 / 800 ok")
+        check(!errs { $0.settings.doubleTapMs = 149 }.isEmpty && !errs { $0.settings.doubleTapMs = 801 }.isEmpty,
+              "double: doubleTapMs out of range → error")
+
+        // Profile-id rewrites reach the double actions.
+        p.keys[0].double = .profile("dbl"); p.knob.doublePress = .multi([.profile("dbl")], delayMs: nil)
+        let rw = ProfileStore.rewriteProfileRefs(p, ["dbl": "dbl-2"])
+        check(rw.keys[0].double == .profile("dbl-2") && rw.knob.doublePress == .multi([.profile("dbl-2")], delayMs: nil),
+              "double: import rewrites profile refs in double actions")
+        doc.profiles = [p]
+        let ren = ControlMethods.renamingProfile(doc, from: "dbl", to: "dbl2")
+        check(ren.profiles[0].keys[0].double == .profile("dbl2") && ren.profiles[0].knob.doublePress == .multi([.profile("dbl2")], delayMs: nil),
+              "double: rename rewrites profile refs in double actions")
+    }
+
     static func modelTests() {
         guard let spec = try? Data(contentsOf: specURL) else { check(false, "read \(specURL.path)"); return }
         do {
@@ -104,7 +169,8 @@ enum SelfTest {
             for p in doc.profiles {
                 walk(p.onEnter); walk(p.knob.press); walk(p.knob.turn.left); walk(p.knob.turn.right)
                 walk(p.knob.turn.fastLeft); walk(p.knob.turn.fastRight)
-                for k in p.keys { walk(k.tap); walk(k.hold?.left); walk(k.hold?.right) }
+                walk(p.knob.doublePress)
+                for k in p.keys { walk(k.tap); walk(k.hold?.left); walk(k.hold?.right); walk(k.double) }
             }
             print("        action kinds in default: \(kinds.map(\.rawValue).sorted())")
         } catch {
@@ -151,6 +217,7 @@ enum SelfTest {
             check(settingIssues { $0.screenDimSec = 300; $0.screenSleepSec = 0; $0.screenOffSec = 0 }.isEmpty,
                   "0 (never) skips order warnings")
         }
+        doubleClickTests()
         // Bundled copy matches spec.
         if let u = ProfileStore.bundledDefaultURL(), let b = try? Data(contentsOf: u), let spec = try? Data(contentsOf: specURL) {
             check(jsonEqual(b, spec), "bundled default matches spec (\(u.path))")

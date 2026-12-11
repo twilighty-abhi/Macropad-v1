@@ -128,7 +128,8 @@ struct SlotHeader: View {
         switch editor.slot {
         case .key(let i):
             let k = i < profile.keys.count ? profile.keys[i] : Key()
-            return k.tap.isNone ? "Not set: pick an action or drop one from the library" : "When pressed: " + actionSummary(k.tap)
+            if k.tap.isNone && k.double == nil { return "Not set: pick an action or drop one from the library" }
+            return "When pressed: " + actionSummary(k.tap) + (k.double.map { " · Double-click: " + actionSummary($0) } ?? "")
         case .knob:
             return "Turn: \(actionSummary(profile.knob.turn.left)) / \(actionSummary(profile.knob.turn.right)) · Press: \(actionSummary(profile.knob.press))"
         case nil:
@@ -143,9 +144,31 @@ struct KeySettings: View {
     let profile: Profile
     let index: Int
     @ObservedObject var editor: EditorModel
+    @EnvironmentObject private var store: ProfileStore
     @AppStorage("editorAdvancedOpen") private var advancedOpen = false
 
     private var key: Key { index < profile.keys.count ? profile.keys[index] : Key() }
+
+    private var doubleAction: Binding<Action> {
+        let i = index
+        return Binding(get: { key.double ?? .none }, set: { a in
+            editor.edit(profile.uid, "Change Double-Click Action", coalesce: "k\(i).double") { p in
+                while p.keys.count < 6 { p.keys.append(Key()) }
+                p.keys[i].double = a
+            }
+        })
+    }
+
+    private var doubleOn: Binding<Bool> {
+        let i = index
+        return Binding(get: { key.double != nil }, set: { on in
+            editor.edit(profile.uid, on ? "Add Double-Click" : "Remove Double-Click") { p in
+                while p.keys.count < 6 { p.keys.append(Key()) }
+                p.keys[i].double = on ? (p.keys[i].double ?? Action.none) : nil
+                if !on { p.keys[i].doubleToast = "" }
+            }
+        })
+    }
 
     private func bind<T>(_ field: String, _ kp: WritableKeyPath<Key, T>, _ name: String = "Change Key") -> Binding<T> {
         let i = index
@@ -182,12 +205,30 @@ struct KeySettings: View {
                 ActionEditor(action: tap, title: "When pressed", showsAdvanced: false)
             }
             Section {
+                Toggle("Double-click does something else", isOn: doubleOn)
+                    .disabled(key.confirm && key.double == nil)
+                    .help(key.confirm ? "Not available while “Require double tap” is on: that already uses the double tap"
+                                      : "Press the key twice quickly for a second action")
+                if key.double != nil {
+                    ActionEditor(action: doubleAction, title: "When double-clicked", showsAdvanced: false)
+                    LimitedTextField(title: "Toast", text: bind("doubleToast", \.doubleToast, "Change Double-Click Toast"),
+                                     limit: Limits.toast, prompt: key.effectiveDoubleToast, uppercase: true)
+                        .help("Shown big on the OLED when the double click fires (empty: the label + X2)")
+                }
+            } header: {
+                Text("Double-click")
+            } footer: {
+                doubleFootnote
+            }
+            Section {
                 DisclosureGroup(isExpanded: $advancedOpen) {
                     LimitedTextField(title: "Toast", text: bind("toast", \.toast, "Change Toast"), limit: Limits.toast,
                                      prompt: key.label.isEmpty ? "same as label" : key.label)
                         .help("Shown big on the OLED for a moment when the key fires")
                     Toggle("Require double tap", isOn: bind("confirm", \.confirm))
-                        .help("The key must be tapped twice within 1 s (e.g. Leave meeting)")
+                        .disabled(key.double != nil && !key.confirm)
+                        .help(key.double != nil ? "Not available while the key has a double-click action"
+                                                : "The key must be tapped twice within 1 s (e.g. Leave meeting)")
                     Picker("Live label", selection: Binding(get: { key.bind ?? "" }, set: { v in
                         editor.edit(profile.uid, "Change Live Label") { p in p.keys[index].bind = v.isEmpty ? nil : v }
                     })) {
@@ -218,11 +259,26 @@ struct KeySettings: View {
                         }
                     }
                 } label: {
-                    AdvancedLabel(summary: "Toast · double tap · hold + turn · live label")
+                    AdvancedLabel(summary: "Toast · require double tap · hold + turn · live label")
                 }
             }
         }
         .formStyle(.grouped)
+    }
+
+    @ViewBuilder private var doubleFootnote: some View {
+        let ms = store.doc.settings.doubleTapMs
+        if key.confirm && key.double != nil {
+            Label("“Require double tap” is also on (Advanced). Both use the double tap, so turn one off.",
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.caption).foregroundStyle(.orange)
+        } else if key.confirm {
+            Text("This key uses “Require double tap” (Advanced), which already takes the double tap.")
+                .font(.caption).foregroundStyle(.secondary)
+        } else {
+            Text("Only keys with a double-click action wait: a single click on this key fires \(ms) ms after you let go, in case a second click follows. Other keys stay instant. Change the timing in Settings → Double-click speed.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -232,6 +288,7 @@ struct KnobSettings: View {
     let profile: Profile
     @ObservedObject var editor: EditorModel
     @ObservedObject private var catalog = PresetCatalog.shared
+    @EnvironmentObject private var store: ProfileStore
     @AppStorage("editorKnobAdvancedOpen") private var advancedOpen = false
 
     private var knob: Knob { profile.knob }
@@ -272,8 +329,20 @@ struct KnobSettings: View {
             }
             Section {
                 ActionEditor(action: bind("press", \.press), title: "When pressed", showsAdvanced: false)
+                Toggle("Double-press does something else", isOn: Binding(get: { knob.doublePress != nil }, set: { on in
+                    editor.edit(profile.uid, on ? "Add Double-Press" : "Remove Double-Press") { p in
+                        p.knob.doublePress = on ? (p.knob.doublePress ?? Action.none) : nil
+                    }
+                }))
+                if knob.doublePress != nil {
+                    ActionEditor(action: Binding.unwrap(bind("doublePress", \.doublePress, "Change Double-Press"), default: .none),
+                                 title: "When double-pressed", showsAdvanced: false)
+                }
             } footer: {
-                Text("Hold the knob and turn it on the pad to choose a profile.").font(.caption).foregroundStyle(.secondary)
+                Text(knob.doublePress == nil
+                     ? "Hold the knob and turn it on the pad to choose a profile."
+                     : "With a double-press, a single press fires \(store.doc.settings.doubleTapMs) ms after you let go, in case a second press follows (Settings → Double-click speed). Hold the knob and turn it on the pad to choose a profile.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 DisclosureGroup(isExpanded: $advancedOpen) {

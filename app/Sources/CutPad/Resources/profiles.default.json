@@ -4,6 +4,7 @@
   "brightness": 0.15,
   "fastSpinMs": 35,
   "knobTapMs": 450,
+  "doubleTapMs": 300,
   "fallbackProfile": "desktop",
   "autoMeeting": true,
   "meetingUrls": {

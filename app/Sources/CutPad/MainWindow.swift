@@ -63,6 +63,8 @@ struct MainWindow: View {
         switch editor.sidebar {
         case .profile(let uid):
             ProfileEditor(uid: uid, editor: editor)
+        case .settings(let page):
+            SettingsPageView(page: page)
         case .device, nil:
             DevicePane()
         }
@@ -115,6 +117,8 @@ struct MainWindow: View {
                 Label("Import / Export", systemImage: "square.and.arrow.up.on.square")
             }
             .help("Import or export .cutpad profile files")
+            Button { editor.sidebar = .settings(.general) } label: { Label("Settings", systemImage: "gearshape") }
+                .help("Settings (⌘,): general, meetings, pad, screen & screensaver, device")
             Button { showLibrary.toggle() } label: { Label("Library", systemImage: "sidebar.right") }
                 .help("Show or hide the action library")
                 .disabled(editor.selectedUID == nil)
@@ -123,7 +127,9 @@ struct MainWindow: View {
 
     private func handleNav(_ r: EditorNav.Request?) {
         guard let r else { return }
-        if let p = store.doc.profiles.first(where: { $0.id == r.profileID }) {
+        if let page = r.settings {
+            editor.sidebar = .settings(page)
+        } else if let p = store.doc.profiles.first(where: { $0.id == r.profileID }) {
             editor.sidebar = .profile(p.uid)
             if let s = r.slot { editor.slot = s }
         }
@@ -180,6 +186,84 @@ struct SyncPill: View {
         if let e = model.lastSyncError { s += "\n\(e)" }
         if let d = sync.lastSync { s += "\nLast sync: \(d.formatted(date: .omitted, time: .standard))" }
         return s
+    }
+}
+
+// MARK: - Settings pages
+
+/// The app's settings, shown as pages in the main window's sidebar ("Settings" group).
+/// They live in the main window, so they get every environment object MainWindow is given
+/// (`environmentObjects(_:)`): no separate hosting root that could miss one.
+enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
+    case general, meetings, pad, screen, device
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: return "General"
+        case .meetings: return "Meetings"
+        case .pad: return "Pad"
+        case .screen: return "Screen & Screensaver"
+        case .device: return "Device"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: return "gearshape"
+        case .meetings: return "video"
+        case .pad: return "dial.medium"
+        case .screen: return "display"
+        case .device: return "cable.connector"
+        }
+    }
+}
+
+struct SettingsPageView: View {
+    let page: SettingsPage
+
+    var body: some View {
+        content
+            .navigationTitle(page.title)
+            .navigationSubtitle("Settings")
+    }
+
+    @ViewBuilder private var content: some View {
+        switch page {
+        case .general: GeneralSettings()
+        case .meetings: MeetingSettings()
+        case .pad: PadSettings()
+        case .screen: ScreenPane()
+        case .device: DeviceSettings()
+        }
+    }
+}
+
+/// The pad's screen care (screensaver, dim / sleep / off, boot animation). Edits
+/// `store.doc.settings`, so changes autosave and sync like any other edit.
+struct ScreenPane: View {
+    @EnvironmentObject var store: ProfileStore
+    @EnvironmentObject var link: DeviceLink
+
+    var body: some View {
+        Form {
+            ScreenSettingsSection(settings: $store.doc.settings, link: link)
+            Section {
+                HStack {
+                    Button("Sleep Pad Screen Now") { link.sleepPadScreen() }
+                        .disabled(!link.connected || link.padAsleep)
+                        .help("Starts the screensaver now; a key press or knob turn wakes the pad")
+                    Spacer()
+                    SyncStatusView()
+                }
+            } footer: {
+                Text("These settings are saved with your profiles and sent to the pad like any other change. The screensaver can also be changed from the menu bar's Screensaver menu.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

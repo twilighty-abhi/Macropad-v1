@@ -2,14 +2,17 @@ import CutPadSystem
 import ServiceManagement
 import SwiftUI
 
-// The Settings window (toolbar tabs General / Meetings / Pad / Device) is assembled in
-// WindowTracker.showSettings (CutPadApp.swift) so it can be released when closed.
+// Settings pages (General / Meetings / Pad / Screen / Device). They are shown in the main
+// window's sidebar "Settings" group (SettingsPageView in MainWindow.swift); there is no
+// separate Settings window.
 
 // MARK: - Shared bits
 
 /// Picker of profiles by name with their colour ("EDIT" with a blue dot), not raw ids.
+/// Takes the store explicitly rather than from the environment: it is used inside `Table`
+/// cells (Meetings), which are separately hosted and crashed reading an @EnvironmentObject.
 struct SetupProfilePicker: View {
-    @EnvironmentObject var store: ProfileStore
+    @ObservedObject var store: ProfileStore
     let title: String
     @Binding var selection: String
     var labelsHidden = false
@@ -133,7 +136,7 @@ struct MeetingSettings: View {
         Form {
             Section {
                 Toggle("Switch the pad to a meeting profile during calls", isOn: $store.doc.settings.autoMeeting)
-                SetupProfilePicker(title: "When the call's site isn't listed below, use", selection: $store.doc.settings.meetingDefault)
+                SetupProfilePicker(store: store, title: "When the call's site isn't listed below, use", selection: $store.doc.settings.meetingDefault)
                     .disabled(!store.doc.settings.autoMeeting)
                 LabeledContent("Now", value: status)
             } footer: {
@@ -145,7 +148,7 @@ struct MeetingSettings: View {
                         TextField("", text: $r.host, prompt: Text("meet.google.com")).textFieldStyle(.plain).labelsHidden()
                     }
                     TableColumn("Profile") { $r in
-                        SetupProfilePicker(title: "", selection: $r.profile, labelsHidden: true)
+                        SetupProfilePicker(store: store, title: "", selection: $r.profile, labelsHidden: true)
                     }
                     .width(min: 150, ideal: 170)
                 }
@@ -199,6 +202,7 @@ struct PadSettings: View {
 
     static let fastSpinRange: ClosedRange<Double> = 10...120
     static let tapRange: ClosedRange<Double> = 200...1000
+    static let doubleTapRange = Double(Settings.doubleTapRange.lowerBound)...Double(Settings.doubleTapRange.upperBound)
 
     var body: some View {
         Form {
@@ -227,9 +231,16 @@ struct PadSettings: View {
             } footer: {
                 Footnote("A knob press shorter than this is a tap. Holding it longer (and turning) picks a profile instead.")
             }
-            ScreenSettingsSection(settings: $store.doc.settings, link: link)
             Section {
-                SetupProfilePicker(title: "For apps without their own profile", selection: $store.doc.settings.fallbackProfile)
+                SetupSliderRow(title: "Double-click speed",
+                          value: intBinding($store.doc.settings.doubleTapMs, Self.doubleTapRange, step: 25), range: Self.doubleTapRange,
+                          text: { "\(Int($0)) ms" },
+                          lowLabel: "Fast", highLabel: "Relaxed")
+            } footer: {
+                Footnote("How long after you let go a second click still counts as a double click. Only keys (and the knob) that have a double-click action wait this long before a single click fires; all other keys stay instant. 300 ms suits most people.")
+            }
+            Section {
+                SetupProfilePicker(store: store, title: "For apps without their own profile", selection: $store.doc.settings.fallbackProfile)
             } footer: {
                 Footnote("When you're in an app that no profile is set up for, the pad shows this profile.")
             }
@@ -250,7 +261,7 @@ struct PadSettings: View {
 }
 
 /// Screen care: boot animation, dim / sleep / off timers, screensaver, light while asleep.
-private struct ScreenSettingsSection: View {
+struct ScreenSettingsSection: View {
     @Binding var settings: Settings
     @ObservedObject var link: DeviceLink
 

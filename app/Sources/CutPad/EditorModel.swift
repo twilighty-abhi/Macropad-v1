@@ -5,6 +5,8 @@ import SwiftUI
 
 enum SidebarItem: Hashable {
     case device
+    /// A settings page (General, Meetings, Pad, Screen, Device).
+    case settings(SettingsPage)
     case profile(UUID)
 }
 

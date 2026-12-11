@@ -275,7 +275,7 @@ struct KeyCap: View {
     var body: some View {
         let u = metrics.unit
         let label = override?.label ?? key.label
-        let empty = label.isEmpty && key.tap.isNone && key.hold == nil
+        let empty = label.isEmpty && key.tap.isNone && key.hold == nil && key.double == nil
         VStack(spacing: u * 0.04) {
             Group {
                 if let g = ActionGlyph.of(key.tap) {
@@ -310,6 +310,9 @@ struct KeyCap: View {
             HStack(spacing: 2) {
                 if key.hold != nil { Image(systemName: "dial.low").help("Hold + turn: \(key.hold!.name)") }
                 if key.confirm { Image(systemName: "hand.tap").help("Double-tap to confirm") }
+                if let d = key.double {
+                    Text("x2").fontWeight(.heavy).help("Double-click: \(actionSummary(d))")
+                }
                 if let b = key.bind { Image(systemName: bindSymbol(b)).help("Live label: \(b)") }
             }
             .font(.system(size: max(7, u * 0.075)))

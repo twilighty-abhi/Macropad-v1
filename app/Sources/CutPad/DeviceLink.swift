@@ -267,6 +267,8 @@ final class DeviceLink: ObservableObject {
     /// Runs screensaver `name` on the pad for `seconds`, then returns (any input ends it).
     func previewSaver(_ name: String, seconds: Int = 10) { send("SAVER \(name) \(seconds)") }
     func previewBootAnimation() { send("BOOTANIM") }
+    /// Puts the pad's screen to sleep now (its screensaver); any key or knob input wakes it.
+    func sleepPadScreen() { send("SLEEP") }
 
     // MARK: Receiving
 

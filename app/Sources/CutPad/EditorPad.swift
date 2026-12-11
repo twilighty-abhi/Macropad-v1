@@ -109,6 +109,7 @@ struct EditorPad: View {
         var s = "B\(i + 1): " + actionSummary(key.tap)
         if let h = key.hold { s += "\nHold + turn: \(h.name)" }
         if key.confirm { s += "\nTap twice to confirm" }
+        if let d = key.double { s += "\nDouble-click: " + actionSummary(d) }
         return s + "\nDrag onto another key to swap. Right-click for more."
     }
 }

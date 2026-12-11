@@ -28,6 +28,11 @@ struct EditorSidebar: View {
             Section("Pad") {
                 DeviceSidebarRow().tag(SidebarItem.device)
             }
+            Section("Settings") {
+                ForEach(SettingsPage.allCases) { p in
+                    Label(p.title, systemImage: p.symbol).tag(SidebarItem.settings(p))
+                }
+            }
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
