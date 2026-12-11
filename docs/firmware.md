@@ -47,7 +47,7 @@ You only have to copy `profiles.json` once: after that, CutPad.app writes it for
 
 ## How the pad uses profiles.json
 
-- At boot the firmware streams `profiles.json` one profile at a time, so large sets fit in RAM (the factory set of 15 profiles loads in about a second).
+- At boot the firmware streams `profiles.json` one profile at a time, so large sets fit in RAM (the factory set of 16 profiles loads in about a second).
 - Invalid entries never crash the pad. A bad action becomes "none", a bad profile is skipped, and the pad shows `PROFILE ERR` for a few seconds and reports each problem as an `ERR` line.
 - If the file is missing or unreadable, the pad falls back to a built-in DESKTOP profile (volume knob, media keys), so it always does something useful.
 

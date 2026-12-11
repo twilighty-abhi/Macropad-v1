@@ -138,9 +138,10 @@ Every profile is editable in CutPad.app. Profiles bound to an app are selected a
 | CODE | VS Code, Zed | command palette, go to file, terminal, comment, search, definition; knob switches tabs, press saves |
 | XCODE | Xcode | build, run, stop, test, open quickly, comment |
 | AGENT | Terminal, Claude, T3 Code | YES (1), ALWAYS (2), STOP (Esc), MODE (⇧⇥), CONT (types "continue"), screenshot to clipboard; knob picks options, press = Enter |
-| BROWSER | Chrome, Safari, Firefox, Arc, Dia, Brave, Edge | new/close/reopen tab, back/forward, area screenshot; knob scrolls |
+| BROWSER | Chrome, Safari, Firefox, Arc, Dia, Brave, Edge | global play/pause (hold+turn switches tabs), close/reopen tab, back/forward, area screenshot; knob scrolls |
 | MEET / ZOOM | pinned during a call | MIC (live mute state), camera, chat, screenshot, LEAVE (double tap); ZOOM adds HAND |
 | LAUNCH | by hand (DESKTOP › APPS) | one key per app you launch often (edit to taste) |
+| MEDIA | Music, Spotify, VLC, QuickTime, TV, Podcasts | prev/play/next, mute (lights when muted), stop (hold+turn = brightness), YouTube Music; knob = volume, press = play/pause |
 | DESKTOP | everything else | previous/next track, mute, screenshot, Spaces; knob is volume |
 
 Full key-by-key list: [docs/profiles.md](docs/profiles.md).

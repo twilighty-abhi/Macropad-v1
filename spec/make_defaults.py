@@ -141,12 +141,20 @@ profiles=[
    key("LEAVE",H("meeting_leave"),"LEAVE",confirm=True)]),
  prof("browser","BROWSER",BROWSERS,"#FFA000",
    knob("SCROLL",K("UP_ARROW"),K("DOWN_ARROW"),K("CMD","L"),K("PAGE_UP"),K("PAGE_DOWN")),[
-   key("NEWTAB",K("CMD","T"),"NEW TAB",TABS),
+   key("PLAY",M("PLAY_PAUSE"),"PLAY/PAUSE",TABS),
    key("CLOSE",K("CMD","W"),"CLOSE TAB"),
    key("REOPEN",K("CMD","SHIFT","T"),"REOPEN"),
    key("BACK",K("CMD","LEFT_BRACKET"),"BACK"),
    key("FWD",K("CMD","RIGHT_BRACKET"),"FORWARD"),
    key("SHOT",K("CMD","SHIFT","FOUR"),"AREA SHOT",ZOOM)]),
+ prof("media","MEDIA",["com.apple.Music","com.spotify.client","org.videolan.vlc","com.apple.QuickTimePlayerX","com.apple.TV","com.apple.podcasts"],"#FF2D55",
+   knob("VOLUME",M("VOLUME_DECREMENT"),M("VOLUME_INCREMENT"),M("PLAY_PAUSE")),[
+   key("PREV",M("SCAN_PREVIOUS_TRACK"),"PREV TRACK"),
+   key("PLAY",M("PLAY_PAUSE"),"PLAY/PAUSE"),
+   key("NEXT",M("SCAN_NEXT_TRACK"),"NEXT TRACK"),
+   key("MUTE",M("MUTE"),"MUTE",bind="speaker"),
+   key("STOP",M("STOP"),"STOP",hold("BRIGHT",M("BRIGHTNESS_DECREMENT"),M("BRIGHTNESS_INCREMENT"))),
+   key("YT MUS",H("open_url","https://music.youtube.com"),"YT MUSIC")]),
  prof("desktop","DESKTOP",[],"#000000",
    knob("VOLUME",M("VOLUME_DECREMENT"),M("VOLUME_INCREMENT"),M("PLAY_PAUSE")),[
    key("PREV",M("SCAN_PREVIOUS_TRACK"),"PREV"),

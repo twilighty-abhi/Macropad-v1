@@ -1943,14 +1943,11 @@
    },
    "keys": [
     {
-     "label": "NEWTAB",
-     "toast": "NEW TAB",
+     "label": "PLAY",
+     "toast": "PLAY/PAUSE",
      "tap": {
-      "type": "keys",
-      "keys": [
-       "CMD",
-       "T"
-      ]
+      "type": "media",
+      "code": "PLAY_PAUSE"
      },
      "hold": {
       "name": "TABS",
@@ -2058,6 +2055,118 @@
        ]
       }
      },
+     "confirm": false,
+     "bind": null
+    }
+   ]
+  },
+  {
+   "id": "media",
+   "name": "MEDIA",
+   "apps": [
+    "com.apple.Music",
+    "com.spotify.client",
+    "org.videolan.vlc",
+    "com.apple.QuickTimePlayerX",
+    "com.apple.TV",
+    "com.apple.podcasts"
+   ],
+   "color": "#FF2D55",
+   "onEnter": null,
+   "knob": {
+    "label": "VOLUME",
+    "turn": {
+     "left": {
+      "type": "media",
+      "code": "VOLUME_DECREMENT"
+     },
+     "right": {
+      "type": "media",
+      "code": "VOLUME_INCREMENT"
+     },
+     "fastLeft": null,
+     "fastRight": null
+    },
+    "press": {
+     "type": "media",
+     "code": "PLAY_PAUSE"
+    }
+   },
+   "keys": [
+    {
+     "label": "PREV",
+     "toast": "PREV TRACK",
+     "tap": {
+      "type": "media",
+      "code": "SCAN_PREVIOUS_TRACK"
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "PLAY",
+     "toast": "PLAY/PAUSE",
+     "tap": {
+      "type": "media",
+      "code": "PLAY_PAUSE"
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "NEXT",
+     "toast": "NEXT TRACK",
+     "tap": {
+      "type": "media",
+      "code": "SCAN_NEXT_TRACK"
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "MUTE",
+     "toast": "MUTE",
+     "tap": {
+      "type": "media",
+      "code": "MUTE"
+     },
+     "hold": null,
+     "confirm": false,
+     "bind": "speaker"
+    },
+    {
+     "label": "STOP",
+     "toast": "STOP",
+     "tap": {
+      "type": "media",
+      "code": "STOP"
+     },
+     "hold": {
+      "name": "BRIGHT",
+      "left": {
+       "type": "media",
+       "code": "BRIGHTNESS_DECREMENT"
+      },
+      "right": {
+       "type": "media",
+       "code": "BRIGHTNESS_INCREMENT"
+      }
+     },
+     "confirm": false,
+     "bind": null
+    },
+    {
+     "label": "YT MUS",
+     "toast": "YT MUSIC",
+     "tap": {
+      "type": "host",
+      "action": "open_url",
+      "arg": "https://music.youtube.com"
+     },
+     "hold": null,
      "confirm": false,
      "bind": null
     }

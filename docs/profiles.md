@@ -272,12 +272,26 @@ Selected for: Dia, Arc, Chrome, Safari, Firefox, Brave, Edge.
 | Slot | Label | Tap | Hold + turn |
 |---|---|---|---|
 | Knob | SCROLL | press: ⌘L | turn: ↑ / ↓ (fast: PgUp / PgDn) |
-| B1 | NEWTAB | ⌘T | TABS: ⌃⇧⇥ / ⌃⇥ |
+| B1 | PLAY | play/pause (works for any app or tab playing media) | TABS: ⌃⇧⇥ / ⌃⇥ |
 | B2 | CLOSE | ⌘W |  |
 | B3 | REOPEN | ⌘⇧T |  |
 | B4 | BACK | ⌘[ |  |
 | B5 | FWD | ⌘] |  |
 | B6 | SHOT | ⌘⇧4 | ZOOM: ⌘- / ⌘= |
+
+### MEDIA (`media`)
+
+Selected for: Music, Spotify, VLC, QuickTime Player, TV, Podcasts.
+
+| Slot | Label | Tap | Hold + turn |
+|---|---|---|---|
+| Knob | VOLUME | press: play/pause | turn: vol − / vol + (live volume bar) |
+| B1 | PREV | previous track |  |
+| B2 | PLAY | play/pause |  |
+| B3 | NEXT | next track |  |
+| B4 | MUTE | mute (live: speaker) |  |
+| B5 | STOP | stop | BRIGHT: brightness − / + |
+| B6 | YT MUS | open music.youtube.com |  |
 
 ### DESKTOP (`desktop`)
 
