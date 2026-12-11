@@ -68,6 +68,10 @@ You only have to copy `profiles.json` once: after that, CutPad.app writes it for
 
 The schema is in [profiles.md](profiles.md) and [spec/SPEC.md §2](../spec/SPEC.md#2-profilesjson-schema).
 
+## Double tap
+
+A key can have a second action, `double`, that fires when you tap it twice quickly; the knob button can have `doublePress`. The second press has to come within `settings.doubleTapMs` (default 300 ms, 150–800) of the first release. It fires at once, shows `doubleToast` (or `<LABEL> X2`), and its release is ignored. The trade-off: a single tap of such a key fires only when that window has passed, so it is about 300 ms late. Using another key or the knob in the meantime fires the waiting tap straight away. Keys without a double action still fire the moment you press them, hold + turn scrubs and the knob's profile picker work as before, and `confirm` keys keep their own double tap (they can't also have `double`). Details: [spec/SPEC.md §4](../spec/SPEC.md#4-device-ui).
+
 ## Screen sleep and boot animation
 
 At power-up the pad plays a short CUTPAD animation (turn it off with `settings.bootAnimation: false`). To save the OLED from burn-in it then follows four `settings` timers, counted from the last key press, knob use or visible message from the Mac (the 2 s app heartbeat doesn't count):

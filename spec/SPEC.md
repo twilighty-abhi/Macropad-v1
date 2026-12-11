@@ -28,6 +28,8 @@ The app finds the drive as a mounted volume containing `boot_out.txt` whose text
     "brightness": 0.15,          // NeoPixel 0..1
     "fastSpinMs": 35,            // detent interval below which knob uses turn.fastLeft/fastRight
     "knobTapMs": 450,            // knob press shorter than this (no turn) = knob.press
+    "doubleTapMs": 300,          // double tap window (150-800), from the first release to the
+                                 //   second press; only keys with `double` / a knob with `doublePress`
     "fallbackProfile": "desktop",// profile for apps that match nothing
     "autoMeeting": true,         // app: pin a meeting profile while mic/camera is in use
     "meetingUrls": {"meet.google.com": "meet", "zoom.us": "zoom-web", "app.zoom.us": "zoom-web"},
@@ -61,7 +63,9 @@ The app finds the drive as a mounted volume containing `boot_out.txt` whose text
     "label": "JOG",              // ≤7 chars, shown top-right
     "turn": { "left": Action, "right": Action,
               "fastLeft": Action|null, "fastRight": Action|null },
-    "press": Action              // knob tap
+    "press": Action,             // knob tap
+    "doublePress": Action|null   // knob double tap (optional, default null); if set, a single
+                                 //   press fires after doubleTapMs (see Key.double)
   },
   "keys": [ Key, Key, Key, Key, Key, Key ]   // exactly 6, B1..B6
 }
@@ -77,6 +81,12 @@ The app finds the drive as a mounted volume containing `boot_out.txt` whose text
       // hold key + turn knob = scrub. If a key has `hold`, its tap fires on RELEASE and
       // only if the knob was not turned; otherwise tap fires on PRESS.
   "confirm": false,              // true = must be tapped twice within 1 s (e.g. LEAVE)
+  "double": null,                // Action|null (optional): fires on a second tap within
+      // settings.doubleTapMs of the first release. The single `tap` then fires when that window
+      // ends (or as soon as another key or the knob is used) instead of at once — the delay is
+      // only for keys that have a `double`. Not allowed together with `confirm: true` (the app
+      // rejects it; the device ignores `double` on confirm keys).
+  "doubleToast": "",             // ≤10 chars, shown when `double` fires ("" = "<LABEL> X2")
   "bind": null                   // dynamic label source the app keeps updated: "mic" | "cam" | "clock" | null
 }
 ```
@@ -156,6 +166,18 @@ STATE=1. NeoPixel: profile colour; white flash on actions; green/orange while sh
 
 Knob: turn = `knob.turn` (fast spin → fastLeft/Right if set); tap = `knob.press`;
 hold + turn = choose profile among all profiles (release to confirm; runs `onEnter`).
+
+Double tap: a key with `double` (and no `confirm`) does not fire on press. Releasing it after
+less than `knobTapMs` (and without a hold scrub) starts a `doubleTapMs` wait during which
+nothing new is shown; a second press of the same key within the wait fires `double` at once
+(toast `doubleToast`, or `<LABEL> X2`) and its release is ignored; when the wait ends the
+single `tap` fires with its normal toast. A longer press, or one used for a hold scrub, fires
+neither. Pressing another key or the knob, or turning the knob, during the wait fires the
+pending tap first. The knob button with `doublePress` works the same way for short presses
+without a turn (`knob.press` after the wait, `doublePress` on the second press); a turn while
+waiting fires the pending press first; hold + turn (profile picker) is unchanged; while
+shuttling, a knob press still just stops the shuttle. Keys without `double` behave as before
+(tap on press, or on release for hold keys). `EV` lines are unchanged.
 Last manual profile per app is remembered; current profile index persists in `nvm`.
 
 Boot: unless `settings.bootAnimation` is false, "CUTPAD" is wiped in left to right with an

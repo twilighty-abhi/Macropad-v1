@@ -7,7 +7,7 @@ CircuitPython 10.2.1 firmware for the Seeed XIAO RP2040 pad. The binding contrac
 
 | File | Goes to | What |
 |---|---|---|
-| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.4.0"`) |
+| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.5.0"`) |
 | `screensaver.mpy` | `CIRCUITPY/lib/` | Screensavers and boot animation, precompiled from `screensaver.py` |
 | `profile_loader.mpy` | `CIRCUITPY/lib/` | profiles.json streaming loader, precompiled from `profile_loader.py`; freed after boot |
 | `build_mpy.sh` | – | Rebuilds the `.mpy` files: `./build_mpy.sh /path/to/mpy-cross` (CircuitPython 10.x mpy-cross) |
@@ -32,7 +32,9 @@ python3 -c "import json;d=json.load(open('spec/profiles.default.json'));open('fi
 2. Each profile is compiled into tuples. Key names become `Keycode` ints (stored as
    `bytes`), media names become consumer codes, and host actions become their compact
    JSON string, ready for `RUN`. Identical actions, labels, keys and knobs are shared.
-   The dicts are then dropped.
+   The dicts are then dropped. Key tuple: `(label, toast, tap, hold, confirm, double,
+   doubleToast)` (`double` is dropped on confirm keys; an empty `doubleToast` becomes
+   `<LABEL> X2`); knob tuple: `(label, left, right, fastLeft, fastRight, press, doublePress)`.
 3. Invalid entries never crash the pad. A bad action becomes "none", a bad key becomes
    empty, and a profile with no id (or a duplicate id) is skipped. Missing keys are padded to 6.
    Each problem is reported as `ERR profiles.json: <where>: <reason>`. Errors are printed

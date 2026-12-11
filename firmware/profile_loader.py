@@ -129,7 +129,7 @@ def compile_key(k, where):
     if not isinstance(k, dict):
         if k is not None:
             load_error(where + ": key is not an object")
-        return ("", "", None, None, False)
+        return ("", "", None, None, False, None, "")
     lbl = text_field(k.get("label"), 7)
     toast_txt = text_field(k.get("toast"), 10) or lbl
     tap = safe_action(k.get("tap"), where + ".tap")
@@ -144,7 +144,14 @@ def compile_key(k, where):
         else:
             load_error(where + ".hold: not an object")
             hold = None
-    return intern((lbl, toast_txt, tap, hold, k.get("confirm") is True))
+    confirm = k.get("confirm") is True
+    # double: fires on a second tap within doubleTapMs (not on confirm keys,
+    # which already use the double tap); doubleToast "" = "<LABEL> X2".
+    double = None if confirm else safe_action(k.get("double"), where + ".double")
+    dtoast = ""
+    if double is not None:
+        dtoast = text_field(k.get("doubleToast"), 10) or intern((lbl + " X2")[:10])
+    return intern((lbl, toast_txt, tap, hold, confirm, double, dtoast))
 
 
 def compile_profile(p, n):
@@ -174,6 +181,7 @@ def compile_profile(p, n):
         safe_action(turn.get("fastLeft"), pid + ".knob.fastLeft"),
         safe_action(turn.get("fastRight"), pid + ".knob.fastRight"),
         safe_action(knob.get("press"), pid + ".knob.press"),
+        safe_action(knob.get("doublePress"), pid + ".knob.doublePress"),
     ))
     raw = p.get("keys")
     if not isinstance(raw, list):
@@ -344,6 +352,7 @@ def load(path, on_settings, on_error):
         acts = [p[P_ENTER]] + list(p[P_KNOB][1:])
         for k in p[P_KEYS]:
             acts.append(k[2])
+            acts.append(k[5])
             if k[3]:
                 acts.append(k[3][1])
                 acts.append(k[3][2])

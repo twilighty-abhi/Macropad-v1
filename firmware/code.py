@@ -9,6 +9,8 @@
 # KNOB  turn = profile knob.turn (fast spin -> fastLeft/fastRight)
 #       tap  = knob.press      hold+turn = choose profile (release to confirm)
 # KEYS  tap  = key.tap         hold+turn = key.hold scrub (if the key has one)
+#       double tap = key.double / knob.doublePress (the single tap then waits
+#       doubleTapMs after the release, see on_switch)
 # IDLE  dim after screenDimSec, screensaver after screenSleepSec, panel off
 #       after screenOffSec. Input while asleep only wakes the screen.
 #
@@ -39,7 +41,7 @@ from adafruit_hid.keycode import Keycode
 from adafruit_hid.consumer_control import ConsumerControl
 from adafruit_hid.consumer_control_code import ConsumerControlCode
 
-FW_VERSION = "2.4.0"
+FW_VERSION = "2.5.0"
 DEBUG = False            # True enables the SIM test command
 PROFILES_PATH = "/profiles.json"
 
@@ -73,8 +75,8 @@ P_NAME = const(1)
 P_APPS = const(2)
 P_COLOR = const(3)
 P_ENTER = const(4)
-P_KNOB = const(5)      # (label, left, right, fastLeft, fastRight, press)
-P_KEYS = const(6)      # 6 x (label, toast, tap, hold, confirm)
+P_KNOB = const(5)      # (label, left, right, fastLeft, fastRight, press, doublePress)
+P_KEYS = const(6)      # 6 x (label, toast, tap, hold, confirm, double, doubleToast)
 # hold = (name, left, right, is_shuttle) or None
 
 KEY_ALIAS = {"CMD": "GUI", "COMMAND": "GUI", "OPT": "ALT", "OPTION": "ALT",
@@ -124,9 +126,9 @@ def builtin_profiles():
     play = (A_MEDIA, ConsumerControlCode.PLAY_PAUSE)
 
     def k(lbl, toast_txt, act):
-        return (lbl, toast_txt, act, None, False)
+        return (lbl, toast_txt, act, None, False, None, "")
     return [("desktop", "DESKTOP", (), 0x000000, None,
-             ("VOLUME", vol_dn, vol_up, None, None, play),
+             ("VOLUME", vol_dn, vol_up, None, None, play, None),
              (k("PREV", "PREV", (A_MEDIA, ConsumerControlCode.SCAN_PREVIOUS_TRACK)),
               k("PLAY", "PLAY/PAUSE", play),
               k("NEXT", "NEXT", (A_MEDIA, ConsumerControlCode.SCAN_NEXT_TRACK)),
@@ -139,6 +141,7 @@ def builtin_profiles():
 brightness = 0.15
 fast_spin = 0.035
 knob_tap_max = 0.45
+double_tap = 0.3       # doubleTapMs
 fallback_id = "desktop"
 using_builtin = False
 boot_anim = True       # bootAnimation
@@ -157,7 +160,7 @@ def int_setting(st, key, default, hi):
 
 
 def apply_settings(st):
-    global brightness, fast_spin, knob_tap_max, fallback_id
+    global brightness, fast_spin, knob_tap_max, fallback_id, double_tap
     global boot_anim, dim_sec, sleep_sec, off_sec, saver_name, led_sleep
     if not isinstance(st, dict):
         return
@@ -170,6 +173,9 @@ def apply_settings(st):
     v = st.get("knobTapMs")
     if isinstance(v, (int, float)) and v > 0:
         knob_tap_max = v / 1000
+    v = st.get("doubleTapMs")
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        double_tap = max(150, min(800, v)) / 1000
     v = st.get("fallbackProfile")
     if isinstance(v, str) and v:
         fallback_id = v
@@ -352,6 +358,8 @@ toast_until = 0.0
 flash_until = 0.0
 confirm_key = None
 confirm_until = 0.0
+pending = None            # (slot, key or knob tuple): single tap waiting for a double
+pending_until = 0.0
 shuttle_speed = 0
 last_pos = encoder.position
 last_step_at = 0.0
@@ -518,8 +526,27 @@ def fire_key(k, now):
         else:
             arm_confirm(k, now)
             return
-    toast(overrides[k] if (overrides[k] and spec[1] == spec[0]) else spec[1])
-    run(spec[2])
+    do_tap(k, spec)
+
+
+def do_tap(k, spec):
+    """Tap of key k (spec = its tuple) or of the knob (k == KNOB, spec = knob tuple)."""
+    global flash_until
+    if k == KNOB:
+        flash_until = time.monotonic() + 0.15
+        run(spec[5])
+    else:
+        toast(overrides[k] if (overrides[k] and spec[1] == spec[0]) else spec[1])
+        run(spec[2])
+
+
+def flush_tap():
+    """Fire the single tap that was waiting for a double tap."""
+    global pending
+    if pending:
+        k, spec = pending
+        pending = None
+        do_tap(k, spec)
 
 
 def arm_confirm(k, now):
@@ -1031,15 +1058,35 @@ elif not boot_anim:
 last_activity = time.monotonic()
 
 def on_switch(k, pressed, now):
-    """Key (0-5) or knob button (KNOB) pressed/released."""
-    global knob_down_at, knob_turned, preview_i, flash_until
+    """Key (0-5) or knob button (KNOB) pressed/released.
+    A key/knob with a double action does not tap at once: a short release
+    sets `pending`, and the next press within doubleTapMs fires the double
+    (its release is ignored); otherwise the tap fires when the window ends
+    or when anything else is pressed or turned."""
+    global knob_down_at, knob_turned, preview_i, pending, pending_until, flash_until
     p = PROFILES[cur]
     if k == KNOB:
         send("EV KNOB DOWN" if pressed else "EV KNOB UP")
+    else:
+        send("EV KEY %d %s" % (k, "DOWN" if pressed else "UP"))
+    if pressed and pending:
+        if pending[0] == k and now < pending_until:
+            spec = pending[1]
+            pending = None
+            if k == KNOB:
+                flash_until = now + 0.15
+                run(spec[6])         # doublePress
+            else:
+                toast(spec[6])
+                run(spec[5])         # double
+            return                   # not marked held: the release is ignored
+        flush_tap()
+    if k == KNOB:
         if pressed:
             knob_down_at = now
             knob_turned = False
         elif knob_down_at is not None:
+            kn = p[P_KNOB]
             if preview_i is not None:
                 i = preview_i
                 preview_i = None
@@ -1047,32 +1094,37 @@ def on_switch(k, pressed, now):
             elif not knob_turned and now - knob_down_at < knob_tap_max:
                 if shuttle_speed:
                     shuttle_stop()
+                elif kn[6]:
+                    pending = (KNOB, kn)
+                    pending_until = now + double_tap
                 else:
-                    flash_until = now + 0.15
-                    run(p[P_KNOB][5])
+                    do_tap(KNOB, kn)
             preview_i = None
             knob_down_at = None
         return
-    send("EV KEY %d %s" % (k, "DOWN" if pressed else "UP"))
     spec = p[P_KEYS][k]
     if pressed:
         held[k] = now
-        if not spec[3]:          # no hold: tap fires on press
+        if not spec[3] and not spec[5]:   # plain key: tap fires on press
             fire_key(k, now)
     elif k in held:
-        del held[k]
-        if spec[3]:
-            if k in used_scrub:
-                used_scrub.discard(k)
-                if spec[3][3]:
-                    shuttle_stop()
-            else:                # hold key: tap fires on release if not turned
-                fire_key(k, now)
+        t = held.pop(k)
+        if k in used_scrub:
+            used_scrub.discard(k)
+            if spec[3][3]:
+                shuttle_stop()
+        elif spec[5]:                     # double key: wait for a second tap
+            if now - t < knob_tap_max:
+                pending = (k, spec)
+                pending_until = now + double_tap
+        elif spec[3]:                     # hold key: tap fires on release if not turned
+            fire_key(k, now)
 
 
 def on_turn(steps, now):
     global knob_turned, preview_i, last_step_at, quiet_turn
     send("EV KNOB %s%d" % ("+" if steps > 0 else "", steps))
+    flush_tap()                  # a waiting single tap goes first
     fast = (now - last_step_at) < fast_spin
     last_step_at = now
     p = PROFILES[cur]
@@ -1134,6 +1186,8 @@ while True:
         else:
             poke(now)
             on_turn(steps, now)
+    if pending and now >= pending_until:
+        flush_tap()
     screen_tick(now)
     update_led(now)
     if scr < S_SAVER and now - last_draw > 0.05:
