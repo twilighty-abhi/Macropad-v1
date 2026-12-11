@@ -46,8 +46,9 @@ a mounted volume containing `boot_out.txt` whose text contains `CircuitPython` (
     "screenSaver": "snake",      // while asleep: "snake" (self-playing) | "bounce" (CUTPAD logo)
                                  //   | "stars" (starfield) | "life" (Game of Life) | "matrix" (digital rain)
                                  //   | "pong" (self-playing) | "lines" (bouncing line trails)
-                                 //   | "fireworks" | "cycle" (next saver at every sleep and every 5 min)
-                                 //   | "off" (panel off)
+                                 //   | "fireworks" | "about" (made by Abhiram + live device facts)
+                                 //   | "cycle" (next saver at every sleep and every 5 min) | "off" (panel off)
+    "macSleepScreen": "about",   // shown while the Mac's display sleeps or it is locked (host SLEEP); same names
     "screenOffSec": 1800,        // idle seconds before the panel turns fully off; 0 = never (0-86400)
     "ledSleep": true,            // NeoPixel off while asleep
     "pickerMode": "smart"        // knob hold+turn list: "smart" (per Profile.picker, see §4)
@@ -152,9 +153,9 @@ Host → device
 | `STATE <slot> <0\|1>` | 1 = draw that key label inverted (e.g. mic muted). Reset on profile change. |
 | `TOAST <text>` | Show text big for 0.7 s |
 | `RELOAD` | `supervisor.reload()` |
-| `SLEEP` | Sleep now: start `settings.screenSaver` (app sends it when the Mac's display sleeps or the screen locks). Ignored if already asleep. |
+| `SLEEP` | Sleep now: start `settings.macSleepScreen` (default `about`; app sends it when the Mac's display sleeps or the screen locks). If the idle `screenSaver` is running it switches to `macSleepScreen`; ignored if that is already showing. |
 | `WAKE` | Wake now (Mac display wakes / unlocks); resets the idle timer. |
-| `SAVER <name> [sec]` | Preview screensaver `snake`\|`bounce`\|`stars`\|`life`\|`matrix`\|`pong`\|`lines`\|`fireworks`\|`cycle`\|`off` for `sec` seconds (1–600, default 10; `cycle` shows the next saver every 4 s) at full contrast, LED unchanged, then back to the UI. Any input ends it (swallowed). Not reported as `SLEEP`. Bad name/seconds → `ERR bad SAVER <arg>`. |
+| `SAVER <name> [sec]` | Preview screensaver `snake`\|`bounce`\|`stars`\|`life`\|`matrix`\|`pong`\|`lines`\|`fireworks`\|`about`\|`cycle`\|`off` for `sec` seconds (1–600, default 10; `cycle` shows the next saver every 4 s) at full contrast, LED unchanged, then back to the UI. Any input ends it (swallowed). Not reported as `SLEEP`. Bad name/seconds → `ERR bad SAVER <arg>`. |
 | `BOOTANIM` | Replay the boot animation (~1.2 s; the pad is busy meanwhile, input is queued). |
 | `PUT <size> <crc32>` · `PUTD <base64>`… · `PUTEND` | New `/profiles.json` (only with `FS`): `size` bytes, CRC-32 (IEEE, as zlib) in 8 hex digits, then the bytes as base64 lines of ≤384 bytes each, then `PUTEND`. The pad writes `/profiles.json.tmp`, checks size and CRC, renames it over `/profiles.json`, replies `PUT OK <size>` and reloads (it says hello again). Any failure: `ERR PUT <reason>` and the old file stays; lines after an error, and a transfer idle for 5 s, are dropped. The host may stream all lines without waiting. |
 | `GET` | The pad sends its `/profiles.json`: `FILE <size> <crc32>`, `FILED <base64>` lines (≤384 bytes each), `FILE END`; or `FILE NONE`. |
@@ -227,7 +228,11 @@ parallax field; **life** is Conway's Game of Life on a wrapping 32×16 grid (~8 
 soup, reseeded when it dies, settles to period 1/2 or after 500 generations); **matrix** is
 falling glyph rain in 32 columns; **pong** is two imperfect AI paddles (a miss shows the score
 for ~1 s, then a new serve); **lines** is two bouncing lines with a 7-step trail (Qix/Mystify);
-**fireworks** launches rockets that burst into falling, flickering sparks. **cycle** is not a
+**fireworks** launches rockets that burst into falling, flickering sparks; **about** shows
+"MADE BY ABHIRAM" over a rule and four lines of facts about the pad, a new page every 3.5 s
+(firmware and CircuitPython versions, RP2040 cores and clock, CPU temperature, uptime, free RAM,
+key presses and knob clicks since boot, profile count, the hardware), shifting a few pixels each
+page. **cycle** is not a
 saver: each sleep starts the next of snake, bounce, stars, life, matrix, pong, lines,
 fireworks (in that order), and while asleep it moves on every 5 minutes. All keep moving, so
 no pixel stays lit for long (burn-in).

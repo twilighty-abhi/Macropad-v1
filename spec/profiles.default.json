@@ -18,6 +18,7 @@
   "screenDimSec": 30,
   "screenSleepSec": 120,
   "screenSaver": "snake",
+  "macSleepScreen": "about",
   "screenOffSec": 1800,
   "ledSleep": true
  },

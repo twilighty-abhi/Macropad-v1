@@ -151,6 +151,9 @@ enum Validator {
         if !Settings.screenSavers.contains(s.screenSaver) {
             settingErr("screenSaver “\(s.screenSaver)” must be one of \(Settings.screenSavers.joined(separator: ", "))")
         }
+        if !Settings.screenSavers.contains(s.macSleepScreen) {
+            settingErr("macSleepScreen “\(s.macSleepScreen)” must be one of \(Settings.screenSavers.joined(separator: ", "))")
+        }
         // Timers run independently on the pad, so an out-of-order pair just means one step is skipped.
         if s.screenDimSec > 0, s.screenSleepSec > 0, s.screenDimSec > s.screenSleepSec {
             out.append(Issue(severity: .warning, message: "Settings: screen dims after it sleeps (dim \(s.screenDimSec) s > sleep \(s.screenSleepSec) s)"))

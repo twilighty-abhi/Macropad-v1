@@ -281,6 +281,7 @@ struct ScreenSettingsSection: View {
     static let offChoices = [0, 300, 600, 1800, 3600, 7200, 14400, 28800, 86400]
     static let saverNames = ["snake": "Snake", "bounce": "Bounce", "stars": "Stars", "life": "Game of Life",
                                      "matrix": "Matrix rain", "pong": "Pong", "lines": "Lines", "fireworks": "Fireworks",
+                                     "about": "About this pad (made by Abhiram, device stats)",
                                      "cycle": "Cycle (a different one each time)", "off": "Off (blank screen)"]
 
     var body: some View {
@@ -305,6 +306,18 @@ struct ScreenSettingsSection: View {
                     .disabled(!link.connected || settings.screenSaver == "off" || !Settings.screenSavers.contains(settings.screenSaver))
                     .help("Shows the screensaver on the pad for 10 seconds (press any key to stop)")
             }
+            HStack {
+                Picker("When the Mac sleeps", selection: $settings.macSleepScreen) {
+                    ForEach(Settings.screenSavers, id: \.self) { Text(Self.saverNames[$0] ?? $0).tag($0) }
+                    if !Settings.screenSavers.contains(settings.macSleepScreen) {
+                        Text("Unknown “\(settings.macSleepScreen)”").tag(settings.macSleepScreen)
+                    }
+                }
+                Button("Preview") { link.previewSaver(settings.macSleepScreen) }
+                    .disabled(!link.connected || settings.macSleepScreen == "off" || !Settings.screenSavers.contains(settings.macSleepScreen))
+                    .help("Shows it on the pad for 10 seconds (press any key to stop)")
+            }
+            .help("Shown when the Mac's display sleeps or the screen locks. About: who made the pad and live facts about it (chip, temperature, uptime, key presses).")
             SetupDurationPicker(title: "Turn off after", seconds: $settings.screenOffSec, choices: Self.offChoices)
                 .disabled(settings.screenSleepSec == 0 || settings.screenSaver == "off")
             Toggle("Light off while asleep", isOn: $settings.ledSleep)

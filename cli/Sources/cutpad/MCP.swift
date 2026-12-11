@@ -518,7 +518,7 @@ final class MCPServer {
           double-click window from the first release to the second press), fallbackProfile, autoMeeting,
           meetingUrls {host: profile}, meetingDefault, pickerMode ("smart" default | "all", see picker above). Screen: `screenDimSec` (idle seconds before the OLED dims, default 30),
           `screenSleepSec` (before the screensaver starts, 120), `screenOffSec` (before the panel turns fully off, 1800);
-          0 = never, keep dim <= sleep <= off. `screenSaver`: "snake" | "bounce" | "stars" | "life" | "matrix" | "pong" | "lines" | "fireworks" | "cycle" | "off". `bootAnimation` and
+          0 = never, keep dim <= sleep <= off. `screenSaver`: "snake" | "bounce" | "stars" | "life" | "matrix" | "pong" | "lines" | "fireworks" | "about" (made by Abhiram + live device facts) | "cycle" | "off"; `macSleepScreen` (same names, default "about"): shown while the Mac's display sleeps or it is locked. `bootAnimation` and
           `ledSleep` (LED off while asleep) are booleans. A key or knob press while asleep only wakes the screen.
           The app also puts the pad to sleep when the Mac's display sleeps or the screen locks, and wakes it after.
 

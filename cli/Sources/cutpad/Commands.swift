@@ -445,7 +445,8 @@ enum Commands {
                       screenDimSec     idle seconds before the OLED dims (0 = never, max 3600)
                       screenSleepSec   idle seconds before the screen sleeps (0 = never, max 7200)
                       screenSaver      what shows while asleep: snake, bounce, stars, life, matrix,
-                                       pong, lines, fireworks, cycle (rotate) or off
+                                       pong, lines, fireworks, about (maker + device facts), cycle (rotate) or off
+                      macSleepScreen   what shows while the Mac sleeps or is locked (same names; default about)
                       screenOffSec     idle seconds before the saver stops and the panel turns off (0 = never, max 86400)
                       ledSleep         LED off while the screen sleeps (true/false)
 
@@ -458,6 +459,7 @@ enum Commands {
                       cutpad settings set screenSleepSec=300 screenSaver=stars
                       cutpad settings set screenDimSec=0 screenSleepSec=0 bootAnimation=false
                       cutpad settings set doubleTapMs=250
+                      cutpad settings set macSleepScreen=snake
                       cutpad settings set pickerMode=all
                       cutpad settings set 'meetingUrls={"meet.google.com":"meet","teams.microsoft.com":"meet"}'
                     """, maxPos: -1) { a, c in

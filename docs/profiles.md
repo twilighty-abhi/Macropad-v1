@@ -78,7 +78,8 @@ Key names, media codes and the full schema are in [spec/SPEC.md §2](../spec/SPE
     "screenDimSec": 30,           // idle seconds before the OLED dims (0 = never, ≤3600)
     "screenSleepSec": 120,        // idle seconds before the screensaver starts (0 = never, ≤7200)
     "screenSaver": "snake",       // "snake", "bounce", "stars", "life", "matrix", "pong",
-                                  // "lines", "fireworks", "cycle" (rotates) or "off" (blank screen)
+                                  // "lines", "fireworks", "about", "cycle" (rotates) or "off" (blank screen)
+    "macSleepScreen": "about",    // while the Mac sleeps or is locked: made by Abhiram + device facts
     "screenOffSec": 1800,         // idle seconds before the panel turns fully off (0 = never, ≤86400)
     "ledSleep": true              // LED off while the screen sleeps
   },

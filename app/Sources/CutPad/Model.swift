@@ -177,13 +177,15 @@ struct Settings: Codable, Hashable {
     var screenDimSec: Int = 30
     var screenSleepSec: Int = 120
     var screenSaver: String = "snake"
+    /// What the pad shows while the Mac's display sleeps or the screen is locked (any screenSavers name).
+    var macSleepScreen: String = "about"
     var screenOffSec: Int = 1800
     var ledSleep: Bool = true
     /// Knob hold+turn picker: "smart" (current app's profiles + manual ones) or "all".
     var pickerMode: String = "smart"
 
     static let pickerModes = ["smart", "all"]
-    static let screenSavers = ["snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks", "cycle", "off"]
+    static let screenSavers = ["snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks", "about", "cycle", "off"]
     static let screenDimRange = 0...3600
     static let screenSleepRange = 0...7200
     static let screenOffRange = 0...86400
@@ -206,6 +208,7 @@ struct Settings: Codable, Hashable {
         screenDimSec = try c.decodeIfPresent(Int.self, forKey: .screenDimSec) ?? d.screenDimSec
         screenSleepSec = try c.decodeIfPresent(Int.self, forKey: .screenSleepSec) ?? d.screenSleepSec
         screenSaver = try c.decodeIfPresent(String.self, forKey: .screenSaver) ?? d.screenSaver
+        macSleepScreen = try c.decodeIfPresent(String.self, forKey: .macSleepScreen) ?? d.macSleepScreen
         screenOffSec = try c.decodeIfPresent(Int.self, forKey: .screenOffSec) ?? d.screenOffSec
         ledSleep = try c.decodeIfPresent(Bool.self, forKey: .ledSleep) ?? d.ledSleep
         pickerMode = try c.decodeIfPresent(String.self, forKey: .pickerMode) ?? d.pickerMode

@@ -292,7 +292,7 @@ enum ProfileFlags {
 /// Unknown keys pass through unchanged (the app validates them).
 enum Settings {
     static let pickerModes = ["smart", "all"]
-    static let screenSavers = ["snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks", "cycle", "off"]
+    static let screenSavers = ["snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks", "about", "cycle", "off"]
     static let bools: Set<String> = ["autoMeeting", "bootAnimation", "ledSleep"]
     /// Integer settings and their allowed ranges (seconds for the screen timers, 0 = never; ms for doubleTapMs).
     static let ints: [String: ClosedRange<Int>] = [
@@ -333,10 +333,10 @@ enum Settings {
             }
             return JSON(n)
         }
-        if key == "screenSaver" {
+        if key == "screenSaver" || key == "macSleepScreen" {
             let name = v.text.lowercased().trimmingCharacters(in: .whitespaces)
             guard v.string != nil, screenSavers.contains(name) else {
-                throw UsageError(message: "screenSaver must be one of \(screenSavers.joined(separator: ", ")) (off = screen off while asleep), got '\(v.text)'")
+                throw UsageError(message: "\(key) must be one of \(screenSavers.joined(separator: ", ")) (off = screen off while asleep), got '\(v.text)'")
             }
             return JSON(name)
         }

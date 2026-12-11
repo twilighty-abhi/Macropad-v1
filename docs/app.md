@@ -120,7 +120,7 @@ OLEDs burn in where the same pixels stay lit for hours, so the pad rests its scr
 
 "Never" turns a timer off. Times count from the last thing you did on the pad: a key, the knob, or something the Mac shows (a toast, a profile switch). While the screen sleeps, the first key press or knob turn only wakes it and fires nothing.
 
-CutPad also follows the Mac: when the display sleeps or the screen locks, the app sends `SLEEP` and the pad sleeps right away; when the display wakes or you unlock, it sends `WAKE`. From the shell: `cutpad settings set screenSleepSec=300 screenSaver=stars`.
+CutPad also follows the Mac: when the display sleeps or the screen locks, the app sends `SLEEP` and the pad shows **When the Mac sleeps** (default: About, which says "Made by Abhiram" and cycles through live facts about the pad: chip, CPU temperature, uptime, free RAM, key presses since boot); when the display wakes or you unlock, it sends `WAKE`. From the shell: `cutpad settings set screenSleepSec=300 screenSaver=stars`.
 
 ## Live state on the pad
 

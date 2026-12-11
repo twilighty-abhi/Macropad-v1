@@ -106,8 +106,9 @@ At power-up the pad plays a short CUTPAD animation (turn it off with `settings.b
 | Setting | Default | What happens |
 |---|---|---|
 | `screenDimSec` | 30 | The screen dims. The next input brightens it and works as usual. |
-| `screenSleepSec` | 120 | The screensaver starts: `screenSaver` is `snake` (plays itself), `bounce`, `stars`, `life` (Game of Life), `matrix` (digital rain), `pong` (plays itself), `lines` (bouncing lines), `fireworks`, `cycle` (a different one at every sleep, changing every 5 minutes) or `off`. The LED turns off too unless `ledSleep` is false. |
+| `screenSleepSec` | 120 | The screensaver starts: `screenSaver` is `snake` (plays itself), `bounce`, `stars`, `life` (Game of Life), `matrix` (digital rain), `pong` (plays itself), `lines` (bouncing lines), `fireworks`, `about` (made by Abhiram, plus live facts: chip, temperature, uptime, free RAM, key presses), `cycle` (a different one at every sleep, changing every 5 minutes) or `off`. The LED turns off too unless `ledSleep` is false. |
 | `screenOffSec` | 1800 | The screensaver stops and the panel turns fully off. |
+| `macSleepScreen` | `about` | What the pad shows while the Mac's display sleeps or the Mac is locked (any `screenSaver` name). |
 
 `0` turns a timer off. While the screen sleeps, the first key press or knob turn only wakes it: nothing is sent to the Mac. The Mac app also puts the pad to sleep when the Mac's display sleeps or locks, and wakes it again afterwards. Details: [spec/SPEC.md §4](../spec/SPEC.md#4-device-ui).
 
