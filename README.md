@@ -18,9 +18,15 @@ CUTPAD is a Seeed XIAO RP2040 running CircuitPython, wired to six mechanical swi
   <img src="docs/images/pad-agent.png" alt="Pad showing the AGENT profile for coding agents" width="270">
 </p>
 
-> The images above are renders of the pad (its [3D-printed case](enclosure/README.md), rendered by `enclosure/render/render.sh`) and the app. **Photos of real builds are very welcome**: open a pull request that adds one to `docs/images/` and links it here.
->
-> <!-- PHOTO SLOT: replace this comment with ![A finished CUTPAD build](docs/images/build-photo.jpg) -->
+The images above are renders of the pad (its [3D-printed case](enclosure/README.md), rendered by `enclosure/render/render.sh`) and the app. Here is the real thing:
+
+<p align="center">
+  <img src="docs/images/build-top.jpg" alt="A finished CUTPAD from above: white printed case, white knob, six textured keycaps and the OLED showing the BROWSER profile at VOL 25%" width="270">
+  <img src="docs/images/build-side.jpg" alt="The same CUTPAD from the side on a desk, showing the case tilting toward the user" width="270">
+  <img src="docs/images/build-glow.jpg" alt="CUTPAD with the room lights off, glowing orange, the OLED showing VOL 93%" width="270">
+</p>
+
+> **Photos of your builds are very welcome**: open a pull request that adds one to `docs/images/` and links it here.
 
 ## Features
 
