@@ -41,7 +41,7 @@ from adafruit_hid.keycode import Keycode
 from adafruit_hid.consumer_control import ConsumerControl
 from adafruit_hid.consumer_control_code import ConsumerControlCode
 
-FW_VERSION = "2.5.0"
+FW_VERSION = "2.6.0"
 DEBUG = False            # True enables the SIM test command
 PROFILES_PATH = "/profiles.json"
 
@@ -77,6 +77,9 @@ P_COLOR = const(3)
 P_ENTER = const(4)
 P_KNOB = const(5)      # (label, left, right, fastLeft, fastRight, press, doublePress)
 P_KEYS = const(6)      # 6 x (label, toast, tap, hold, confirm, double, doubleToast)
+P_PICK = const(7)      # knob picker: PK_ALWAYS, PK_APP (only while its app is frontmost), PK_NEVER
+PK_ALWAYS = const(0)
+PK_APP = const(1)
 # hold = (name, left, right, is_shuttle) or None
 
 KEY_ALIAS = {"CMD": "GUI", "COMMAND": "GUI", "OPT": "ALT", "OPTION": "ALT",
@@ -134,7 +137,7 @@ def builtin_profiles():
               k("NEXT", "NEXT", (A_MEDIA, ConsumerControlCode.SCAN_NEXT_TRACK)),
               k("MUTE", "MUTE", (A_MEDIA, ConsumerControlCode.MUTE)),
               k("VOL-", "VOL -", vol_dn),
-              k("VOL+", "VOL +", vol_up)))]
+              k("VOL+", "VOL +", vol_up)), PK_ALWAYS)]
 
 
 # Settings (overridden from profiles.json)
@@ -150,6 +153,7 @@ sleep_sec = 120        # screenSleepSec, 0 = never
 off_sec = 1800         # screenOffSec, 0 = never
 saver_name = "snake"   # screenSaver, one of SAVERS
 led_sleep = True       # ledSleep
+picker_all = False     # pickerMode "all": the knob picker lists every profile
 
 
 def int_setting(st, key, default, hi):
@@ -161,7 +165,7 @@ def int_setting(st, key, default, hi):
 
 def apply_settings(st):
     global brightness, fast_spin, knob_tap_max, fallback_id, double_tap
-    global boot_anim, dim_sec, sleep_sec, off_sec, saver_name, led_sleep
+    global boot_anim, dim_sec, sleep_sec, off_sec, saver_name, led_sleep, picker_all
     if not isinstance(st, dict):
         return
     v = st.get("brightness")
@@ -185,6 +189,9 @@ def apply_settings(st):
     v = st.get("ledSleep")
     if isinstance(v, bool):
         led_sleep = v
+    v = st.get("pickerMode")
+    if v in ("smart", "all"):
+        picker_all = v == "all"
     v = st.get("screenSaver")
     if v in SAVERS:
         saver_name = v
@@ -349,6 +356,8 @@ v = microcontroller.nvm[0]
 cur = v if v < len(PROFILES) else FALLBACK_I
 pinned = None             # profile index pinned by the host, or None
 preview_i = None          # profile being chosen with knob hold+turn
+pick = None               # ... from these profile indexes (built when the turn starts)
+pick_at = 0               # position of preview_i in pick
 held = {}                 # key index -> press time
 used_scrub = set()        # keys turned while held (no tap on release)
 knob_down_at = None
@@ -393,6 +402,16 @@ def matches(p, app):
             if app.startswith(prefix):
                 return True
     return False
+
+
+def picker_list(now):
+    """Profiles for knob hold+turn, in pad order: all of them with pickerMode
+    "all" or no host app known; else "always" ones, "app" ones whose app is
+    frontmost, and the current profile."""
+    if picker_all or not host_app or not host_connected(now):
+        return list(range(len(PROFILES)))
+    return [n for n in range(len(PROFILES)) if n == cur or PROFILES[n][P_PICK] == PK_ALWAYS
+            or (PROFILES[n][P_PICK] == PK_APP and matches(PROFILES[n], host_app))]
 
 
 def profile_for_app(app):
@@ -760,7 +779,8 @@ def draw(now):
     bar_w = -1      # -1 = bar hidden, else fill width in px
     if preview_i is not None:
         set_text(big, "< %s >" % shown[P_NAME])
-        set_text(small, "release to select")
+        set_text(small, "only profile here" if len(pick) < 2 else
+                 "%d/%d release to pick" % (pick_at + 1, len(pick)))
     elif knob_down_at is not None and now - knob_down_at >= knob_tap_max:
         set_text(big, "LAYER?")
         set_text(small, "turn to choose")
@@ -1063,7 +1083,7 @@ def on_switch(k, pressed, now):
     sets `pending`, and the next press within doubleTapMs fires the double
     (its release is ignored); otherwise the tap fires when the window ends
     or when anything else is pressed or turned."""
-    global knob_down_at, knob_turned, preview_i, pending, pending_until, flash_until
+    global knob_down_at, knob_turned, preview_i, pending, pending_until, flash_until, pick
     p = PROFILES[cur]
     if k == KNOB:
         send("EV KNOB DOWN" if pressed else "EV KNOB UP")
@@ -1090,7 +1110,8 @@ def on_switch(k, pressed, now):
             if preview_i is not None:
                 i = preview_i
                 preview_i = None
-                set_profile(i, manual=True)
+                if len(pick) > 1:      # only the current profile here: nothing to do
+                    set_profile(i, manual=True)
             elif not knob_turned and now - knob_down_at < knob_tap_max:
                 if shuttle_speed:
                     shuttle_stop()
@@ -1100,6 +1121,7 @@ def on_switch(k, pressed, now):
                 else:
                     do_tap(KNOB, kn)
             preview_i = None
+            pick = None
             knob_down_at = None
         return
     spec = p[P_KEYS][k]
@@ -1122,7 +1144,7 @@ def on_switch(k, pressed, now):
 
 
 def on_turn(steps, now):
-    global knob_turned, preview_i, last_step_at, quiet_turn
+    global knob_turned, preview_i, last_step_at, quiet_turn, pick, pick_at
     send("EV KNOB %s%d" % ("+" if steps > 0 else "", steps))
     flush_tap()                  # a waiting single tap goes first
     fast = (now - last_step_at) < fast_spin
@@ -1131,8 +1153,11 @@ def on_turn(steps, now):
     if knob_down_at is not None:
         # knob held + turn: choose a profile
         knob_turned = True
-        base = cur if preview_i is None else preview_i
-        preview_i = (base + (1 if steps > 0 else -1)) % len(PROFILES)
+        if preview_i is None:
+            pick = picker_list(now)
+            pick_at = pick.index(cur)
+        pick_at = (pick_at + (1 if steps > 0 else -1)) % len(pick)
+        preview_i = pick[pick_at]
         return
     scrub_key = None
     for k in held:

@@ -68,6 +68,14 @@ You only have to copy `profiles.json` once: after that, CutPad.app writes it for
 
 The schema is in [profiles.md](profiles.md) and [spec/SPEC.md §2](../spec/SPEC.md#2-profilesjson-schema).
 
+## Choosing a profile with the knob
+
+Hold the knob and turn it to step through profiles, then let go to switch. Since firmware 2.6.0 the list is smart (`settings.pickerMode: "smart"`, the default): it shows the profiles for the app in front (those whose `apps` match it), the manual profiles that have no apps, and the profile you are on, in pad order. With DaVinci Resolve in front you get its EDIT, COLOR and FAIRLIGHT profiles plus DESKTOP and the other manual ones, not every app's profiles. Each profile's `picker` field changes this: `always` lists it everywhere, `app` only while its app is in front, `never` hides it from the picker (profile actions, meeting pinning and app auto-select still reach it), and `auto` (the default) means `always` for a profile with no apps and `app` otherwise. While you turn, the screen shows `< NAME >` and its place in the list, e.g. `2/5 release to pick`. If nothing but the current profile qualifies, it says `only profile here` and letting go does nothing.
+
+The picker lists every profile when `pickerMode` is `"all"` (the behaviour before 2.6.0), or when the pad doesn't know which app is in front, i.e. CutPad.app isn't running or its heartbeat stopped more than 6 s ago.
+
+Profiles with `"enabled": false` stay in CutPad.app but are not sent to the pad; the firmware also skips any that arrive. A file whose profiles are all disabled falls back to the built-in DESKTOP profile.
+
 ## Double tap
 
 A key can have a second action, `double`, that fires when you tap it twice quickly; the knob button can have `doublePress`. The second press has to come within `settings.doubleTapMs` (default 300 ms, 150–800) of the first release. It fires at once, shows `doubleToast` (or `<LABEL> X2`), and its release is ignored. The trade-off: a single tap of such a key fires only when that window has passed, so it is about 300 ms late. Using another key or the knob in the meantime fires the waiting tap straight away. Keys without a double action still fire the moment you press them, hold + turn scrubs and the knob's profile picker work as before, and `confirm` keys keep their own double tap (they can't also have `double`). Details: [spec/SPEC.md §4](../spec/SPEC.md#4-device-ui).

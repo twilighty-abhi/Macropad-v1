@@ -21,6 +21,10 @@ P_ID = const(0)
 P_ENTER = const(4)
 P_KNOB = const(5)
 P_KEYS = const(6)
+PK_ALWAYS = const(0)   # P_PICK: when the profile is in the knob picker
+PK_APP = const(1)
+PK_NEVER = const(2)
+PICKERS = {"always": PK_ALWAYS, "app": PK_APP, "never": PK_NEVER}
 
 KEY_ALIAS = {"CMD": "GUI", "COMMAND": "GUI", "OPT": "ALT", "OPTION": "ALT",
              "CTRL": "CONTROL"}
@@ -191,7 +195,9 @@ def compile_profile(p, n):
         load_error("%s.keys: %d keys, expected 6" % (pid, len(raw)))
     keys_t = tuple(compile_key(raw[i] if i < len(raw) else None, "%s.keys[%d]" % (pid, i))
                    for i in range(6))
-    return (pid, name, apps, parse_color(p.get("color")), on_enter, knob_t, keys_t)
+    # picker: "auto" (default) = always without apps, else only while one is frontmost
+    pick = PICKERS.get(p.get("picker"), PK_APP if apps else PK_ALWAYS)
+    return (pid, name, apps, parse_color(p.get("color")), on_enter, knob_t, keys_t, pick)
 
 
 def scan_json(f, on_member, on_profile):
@@ -301,7 +307,7 @@ def load(path, on_settings, on_error):
     _on_error = on_error
     out = []
     ids = []
-    state = {"n": 0}   # profiles seen in the file
+    state = {"n": 0, "off": 0}   # profiles seen in the file, disabled ones
 
     def on_member(key, text):
         if key == "settings":
@@ -312,6 +318,9 @@ def load(path, on_settings, on_error):
         state["n"] = n + 1
         p = json.loads(text)
         pid = p.get("id") if isinstance(p, dict) else None
+        if pid is not None and p.get("enabled") is False:
+            state["off"] += 1     # kept on the Mac only (the app never sends these)
+            return
         if pid in ids:
             load_error("skipped duplicate id %s" % pid)
             return
@@ -326,8 +335,8 @@ def load(path, on_settings, on_error):
     try:
         with open(path, "rb") as f:
             scan_json(f, on_member, on_profile)
-        if not state["n"]:
-            load_error("no profiles, using built-in profile")
+        if state["n"] == state["off"]:
+            load_error("no %sprofiles, using built-in profile" % ("enabled " if state["off"] else ""))
         elif not out:
             load_error("no valid profiles, using built-in profile")
     except OSError:

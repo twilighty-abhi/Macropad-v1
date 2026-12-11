@@ -7,7 +7,7 @@ CircuitPython 10.2.1 firmware for the Seeed XIAO RP2040 pad. The binding contrac
 
 | File | Goes to | What |
 |---|---|---|
-| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.5.0"`) |
+| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.6.0"`) |
 | `screensaver.mpy` | `CIRCUITPY/lib/` | Screensavers and boot animation, precompiled from `screensaver.py` |
 | `profile_loader.mpy` | `CIRCUITPY/lib/` | profiles.json streaming loader, precompiled from `profile_loader.py`; freed after boot |
 | `build_mpy.sh` | – | Rebuilds the `.mpy` files: `./build_mpy.sh /path/to/mpy-cross` (CircuitPython 10.x mpy-cross) |
@@ -35,6 +35,11 @@ python3 -c "import json;d=json.load(open('spec/profiles.default.json'));open('fi
    The dicts are then dropped. Key tuple: `(label, toast, tap, hold, confirm, double,
    doubleToast)` (`double` is dropped on confirm keys; an empty `doubleToast` becomes
    `<LABEL> X2`); knob tuple: `(label, left, right, fastLeft, fastRight, press, doublePress)`.
+   Profile tuple: `(id, name, apps, color, onEnter, knob, keys, picker)`; `picker` is
+   `PK_ALWAYS` 0 / `PK_APP` 1 / `PK_NEVER` 2, with `"auto"` (or a missing/unknown value)
+   resolved at load time to always (no apps) or app. Profiles with `"enabled": false` are
+   skipped before compiling (no ERR; all disabled = built-in profile with
+   `ERR ... no enabled profiles`).
 3. Invalid entries never crash the pad. A bad action becomes "none", a bad key becomes
    empty, and a profile with no id (or a duplicate id) is skipped. Missing keys are padded to 6.
    Each problem is reported as `ERR profiles.json: <where>: <reason>`. Errors are printed
@@ -48,6 +53,16 @@ built-in `desktop` profile: VOLUME knob with play/pause on tap, and keys PREV PL
 MUTE VOL- VOL+. It sends `ERR`, shows `PROFILE ERR` and "built-in profile" on screen, and
 `HELLO` reports 1 profile. If RAM runs out part-way through, the profiles that fit are
 kept and the ERR says `too large for RAM, loaded first N profiles`.
+
+## Knob profile picker (2.6.0)
+
+Knob hold + turn builds `pick` (profile indexes) at the first detent with `picker_list()`:
+every profile if `pickerMode` is `"all"`, no `APP` has been seen, or the host heartbeat is
+older than `HOST_TIMEOUT`; otherwise, in pad order, the current profile, `PK_ALWAYS`
+profiles, and `PK_APP` profiles whose `apps` match `host_app`. Turning moves `pick_at`
+(wrapping); `preview_i = pick[pick_at]`. The middle shows `< NAME >` and
+`<pos>/<count> release to pick`, or `only profile here` when the list is just the current
+profile (release then does nothing). Releasing clears `pick`. Costs about 0.5 KB of RAM.
 
 ## Live value (`VALUE`, spec §7)
 

@@ -44,7 +44,9 @@ The app finds the drive as a mounted volume containing `boot_out.txt` whose text
                                  //   | "fireworks" | "cycle" (next saver at every sleep and every 5 min)
                                  //   | "off" (panel off)
     "screenOffSec": 1800,        // idle seconds before the panel turns fully off; 0 = never (0-86400)
-    "ledSleep": true             // NeoPixel off while asleep
+    "ledSleep": true,            // NeoPixel off while asleep
+    "pickerMode": "smart"        // knob hold+turn list: "smart" (per Profile.picker, see §4)
+                                 //   | "all" (every profile on the pad, as before 2.6.0)
   },
   "profiles": [ Profile, ... ]
 }
@@ -56,6 +58,14 @@ The app finds the drive as a mounted volume containing `boot_out.txt` whose text
   "id": "resolve-edit",          // unique, [a-z0-9-], ≤24 chars
   "name": "EDIT",                // header text, ≤10 chars
   "apps": ["com.blackmagic-design.DaVinciResolve"], // bundle-ID prefixes; [] = manual only
+  "enabled": false,              // optional, default true (omitted when true): false = kept on
+                                 //   the Mac only; the app leaves it out of the pad's copy and
+                                 //   the firmware also skips it if one arrives
+  "picker": "auto",              // optional, default "auto" (omitted when auto): when it is in the
+                                 //   knob hold+turn picker: "always" | "app" (only while one of
+                                 //   its `apps` is frontmost) | "never" | "auto" ("always" if
+                                 //   `apps` is [], else "app"). "never" profiles are still reached
+                                 //   by profile actions, meeting pinning and app auto-select
   "color": "#0028FF",            // NeoPixel idle colour
   "onEnter": Action|null,        // run only when the user picks this profile by hand AND the
                                  // frontmost app matches `apps` (e.g. jump Resolve's page)
@@ -165,7 +175,13 @@ is held, `< NAME >` while choosing, else knob label. Bottom: 3×2 key labels, in
 STATE=1. NeoPixel: profile colour; white flash on actions; green/orange while shuttling.
 
 Knob: turn = `knob.turn` (fast spin → fastLeft/Right if set); tap = `knob.press`;
-hold + turn = choose profile among all profiles (release to confirm; runs `onEnter`).
+hold + turn = choose a profile (release to confirm; runs `onEnter`). The list is built when the
+turn starts, in pad order: with `pickerMode` `"smart"` it holds the profiles whose `picker` is
+`always`, the `app` ones matching the frontmost app, and always the current profile; with
+`pickerMode` `"all"`, or when no host app is known (no `APP` line within the 6 s heartbeat
+timeout), every profile. Turning steps through it and wraps. While choosing the middle shows
+`< NAME >` with `2/5 release to pick` below (position/count). If only the current profile
+qualifies it shows `< NAME >` / `only profile here` and the release does nothing.
 
 Double tap: a key with `double` (and no `confirm`) does not fire on press. Releasing it after
 less than `knobTapMs` (and without a hold scrub) starts a `doubleTapMs` wait during which
