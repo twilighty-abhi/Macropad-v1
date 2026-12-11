@@ -55,6 +55,12 @@ well_margin = 3;      // keycap well margin around the 19.2 grid
 
 /* [Encoder + knob] */
 enc_hole    = 7.1;    // EC11 M7 bushing (reference 7.1)
+// Floating style: the encoder's hex nut sits in a hex pocket in the top, below the surface,
+// so the nut can't turn and the knob never touches it. Measure your nut and adjust.
+nut_af      = 10;     // nut size across the flats (EC11 M7 nuts are usually 9.5-10 mm)
+nut_t       = 2.0;    // nut thickness
+nut_clear   = 0.25;   // clearance round the nut
+enc_pocket_d = 18;    // round pocket for the encoder body (12 x 12.5 mm) so it can be screwed in
 enc_x       = -24;    // knob on the left of the screen
 enc_y       = 27;
 knob_d      = 30;     // bigger knob (reference well fitted a ~20 mm knob)
@@ -111,6 +117,8 @@ $fn = 64;
 eps = 0.01;
 
 // ---------------------------------------------------------------- derived
+// plate-space Z of the encoder's mounting face (underside of the panel it clamps to)
+enc_mount_z = top_style == "floating" ? top_t - (nut_t + nut_clear) - skin : 0;
 tab_y = plate_d / 2 - (wall + rib_w) / 2;                 // tab centred in wall + rib
 tab_w = plate_w - 2 * (mag_inset + post_d / 2 + 2);       // stops short of the magnet posts
 depth_world = plate_d * cos(tilt);           // footprint depth
@@ -165,9 +173,11 @@ module top_part() {
             // switch block: hollow from below, leaving a 1.5 mm plate at the top surface
             translate([sw_center_x, sw_center_y, -eps]) linear_extrude(sw_plate_z + eps)
                 rrect(key_well_w, key_well_d, 2);
-            // encoder body pocket from below, bushing goes through a 1.5 mm skin
-            translate([enc_x, enc_y, -eps]) linear_extrude(top_t - skin + eps)
-                rrect(16, 16, 1.5);
+            // encoder: round body pocket from below, a 1.5 mm panel, then the hex nut pocket
+            // from the top. The nut is held by the hex, so turning the knob can't loosen it.
+            translate([enc_x, enc_y, -eps]) cylinder(d = enc_pocket_d, h = enc_mount_z + eps);
+            translate([enc_x, enc_y, enc_mount_z + skin]) rotate(30)
+                cylinder(d = (nut_af + 2 * nut_clear) / cos(30), h = top_t, $fn = 6);
         } else {
             // keycap well over the switch block (switch plate at the bottom)
             translate([sw_center_x, sw_center_y, skin]) linear_extrude(top_t) rrect(key_well_w, key_well_d, 2);
@@ -279,8 +289,11 @@ module knob(style = knob_style) {
             cylinder(d = shaft_d, h = bore + eps, $fn = 48);
             translate([-shaft_d / 2, -shaft_d / 2, 0]) cube([shaft_flat, shaft_d, bore + eps]);
         }
-        // clearance for the M7 nut and washer under the knob
-        translate([0, 0, -eps]) cylinder(d = 13, h = 3, $fn = 6);
+        // well style only: room for the nut and washer, which sit on the plate under the knob.
+        // (Floating style keeps the nut in a pocket in the top, so the knob's underside is flat.)
+        if (top_style != "floating") translate([0, 0, -eps]) cylinder(d = 14, h = 3);
+        // room for the threaded bushing, which can stand up to ~2 mm above the nut
+        else translate([0, 0, -eps]) cylinder(d = 9, h = 3);
     }
 }
 
@@ -383,8 +396,7 @@ module dummies(plate = true, xiao = true) {
         }
         color("#123") translate([oled_x, oled_y, surf_z - oled_glass_t - 1.6]) linear_extrude(1.6) square([27.3, 27.8], center = true);
         color("#0af") translate([oled_x, oled_y + oled_glass_dy, surf_z - oled_glass_t]) linear_extrude(oled_glass_t) square([26.7, 19.3], center = true);
-        enc_mount = top_style == "floating" ? top_t - skin : 0;
-        color("#888") translate([enc_x, enc_y, enc_mount - 6.5]) linear_extrude(6.5) square([12, 12.5], center = true);
+        color("#888") translate([enc_x, enc_y, enc_mount_z - 6.5]) linear_extrude(6.5) square([12, 12.5], center = true);
         color("#444") translate([enc_x, enc_y, top_style == "floating" ? top_t + 1 : skin + 2.5]) knob();
     }
     if (xiao) color("#2a6") translate([0, depth_world - wall - xiao_l / 2 - 0.2, floor_t + xiao_standoff])

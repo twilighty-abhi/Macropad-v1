@@ -68,17 +68,27 @@ look, print the shell and the faceplate in different colours.
 1. **Magnets:** glue them into the shell's posts and the faceplate's pockets. Before the glue sets, check that the two sets attract.
 2. **OLED:** from below, press the module into its pocket until the glass is flush with the top. Fix it with a dab of hot glue or Kapton tape on the back.
 3. **Switches:** clip them into the plate from the top.
-4. **Encoder:** push it up through the 7.1 mm hole from below and tighten the nut on top. Press the knob on.
+4. **Encoder:** drop the hex nut into the hex pocket on top, next to the screen's left side, where the knob will go. Hold it there with a finger, then screw the encoder up into it from below by turning the encoder body; its pocket underneath is round so it can turn. Snug it, don't force it. The pocket stops the nut from turning, so the knob can never loosen it. Press the knob on, leaving a small gap above the top.
 5. **Wiring:** solder to the XIAO following [../docs/hardware.md](../docs/hardware.md).
 6. **XIAO:** slide it into the rails, USB-C first, against the back wall.
 7. **Close:** lower the faceplate so its two tabs drop into the slots in the front and back rims. The magnets hold it.
 
-## Knob height
+## Encoder nut and knob height
 
-The encoder mounts under a 1.5 mm plate, so most of its shaft sticks out above the case. The knob
-bore is 11 mm deep. The knob sits lowest when the shaft sticks out about 12 mm above the faceplate.
-A 15 mm EC11 shaft is close to that. A 20 mm shaft leaves the knob sitting about 7 mm up, so trim
-the shaft with a hacksaw. Print the knob first to check the D-shaft fit (`shaft_d`, `shaft_flat`).
+![Nut pocket](renders/nut_pocket.png)
+
+The EC11's hex nut sits in a hex pocket 2.25 mm deep in the top, a little below the surface. The
+hex stops the nut from turning, and the knob's underside is flat with a recess for the bushing, so
+it never touches the nut. The pocket assumes a 10 mm nut (across the flats) 2 mm thick. If yours
+differs, set `nut_af` and `nut_t`. A 9.5 mm nut still fits, with 0.5 mm of play.
+
+The encoder clamps to a 1.5 mm panel 3.75 mm below the top surface. The shaft length on EC11 data
+sheets is measured from that mounting face, and the knob bore is 11 mm deep:
+
+- **15 mm shaft:** the knob sits right on the top. Push it on only far enough to leave a 1 mm gap.
+- **20 mm shaft:** the knob would sit about 5 mm up. Trim about 4 mm off the shaft.
+
+Print the knob first to check the D-shaft fit (`shaft_d`, `shaft_flat`).
 
 ## Credits
 
