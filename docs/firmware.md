@@ -53,6 +53,18 @@ You only have to copy `profiles.json` once: after that, CutPad.app writes it for
 
 The schema is in [profiles.md](profiles.md) and [spec/SPEC.md §2](../spec/SPEC.md#2-profilesjson-schema).
 
+## Screen sleep and boot animation
+
+At power-up the pad plays a short CUTPAD animation (turn it off with `settings.bootAnimation: false`). To save the OLED from burn-in it then follows four `settings` timers, counted from the last key press, knob use or visible message from the Mac (the 2 s app heartbeat doesn't count):
+
+| Setting | Default | What happens |
+|---|---|---|
+| `screenDimSec` | 30 | The screen dims. The next input brightens it and works as usual. |
+| `screenSleepSec` | 120 | The screensaver starts: `screenSaver` is `snake` (plays itself), `bounce`, `stars` or `off`. The LED turns off too unless `ledSleep` is false. |
+| `screenOffSec` | 1800 | The screensaver stops and the panel turns fully off. |
+
+`0` turns a timer off. While the screen sleeps, the first key press or knob turn only wakes it: nothing is sent to the Mac. The Mac app also puts the pad to sleep when the Mac's display sleeps or locks, and wakes it again afterwards. Details: [spec/SPEC.md §4](../spec/SPEC.md#4-device-ui).
+
 ## Serial protocol (summary)
 
 The pad shows up as a USB keyboard and media controller (HID) plus two serial ports: the CircuitPython console (lower-numbered `/dev/cu.usbmodem*`) and the **data** port (higher-numbered) that CutPad.app uses. Lines are UTF-8 text ending in `\n`.
@@ -64,6 +76,8 @@ The pad shows up as a USB keyboard and media controller (HID) plus two serial po
 | Mac → pad | `PROFILE <id>` · `PIN <id>` · `UNPIN` | Switch profile; pin one during a meeting |
 | Mac → pad | `LABEL <slot> <text>` · `STATE <slot> 0\|1` | Live label and inverted state (mic, camera, clock) |
 | Mac → pad | `VALUE <n> <text>` · `TOAST <text>` · `KEYS <names>` · `RELOAD` | Live value with a bar, big message, type a chord, reload |
+| Mac → pad | `SLEEP` · `WAKE` · `SAVER <name> [sec]` · `BOOTANIM` | Screen sleep/wake (Mac display sleeps, locks, wakes), preview a screensaver, replay the boot animation |
+| Pad → Mac | `SLEEP 1` · `SLEEP 0` | The pad's screen went to sleep / woke up |
 | Pad → Mac | `RUN <json>` | Run a Mac-side (host) action |
 | Pad → Mac | `EV KEY <0-5> DOWN\|UP` · `EV KNOB ...` | Raw events for the editor's live view |
 | Pad → Mac | `ERR <text>` | A problem, for example in `profiles.json` |

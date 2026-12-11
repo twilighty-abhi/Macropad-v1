@@ -234,6 +234,15 @@ extension SelfTest {
         check(dict(r)["brightness"] as? Double == 0.5 && store.doc.settings.brightness == 0.5, "control: settings.set", "\(r)")
         r = await rpc("settings.set", ["settings": ["brightness": 3]])
         check(code(r) == 2, "control: settings.set invalid → 2", "\(r)")
+        r = await rpc("settings.set", ["settings": ["screenSaver": "stars", "screenSleepSec": 300, "bootAnimation": false]])
+        check(dict(r)["screenSaver"] as? String == "stars" && store.doc.settings.screenSleepSec == 300
+              && !store.doc.settings.bootAnimation, "control: settings.set screen keys", "\(r)")
+        r = await rpc("settings.set", ["settings": ["screenSaver": "matrix"]])
+        check(code(r) == 2, "control: settings.set bad screenSaver → 2", "\(r)")
+        r = await rpc("settings.set", ["settings": ["screenDimSec": "30"]])
+        check(code(r) != nil && store.doc.settings.screenDimSec == 30, "control: settings.set screenDimSec wrong type rejected", "\(r)")
+        r = await rpc("settings.set", ["settings": ["ledSleep": 1.5]])
+        check(code(r) != nil, "control: settings.set ledSleep wrong type rejected", "\(r)")
         r = await rpc("settings.set", ["settings": ["nope": 1]])
         check(code(r) == -32602, "control: settings.set unknown key → -32602")
 

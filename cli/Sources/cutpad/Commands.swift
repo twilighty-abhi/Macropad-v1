@@ -378,13 +378,31 @@ enum Commands {
         },
 
         Command(path: ["settings"], usage: "settings [get] | settings set key=value…",
-                summary: "Show or change global settings (brightness, fastSpinMs, knobTapMs, fallbackProfile, autoMeeting, meetingUrls, meetingDefault).",
+                summary: "Show or change global settings (brightness, knob timing, fallback profile, meetings, screen sleep and screensaver).",
                 details: """
-                    Values are parsed as JSON when possible, else taken as strings.
+                    Settings:
+                      brightness       LED brightness 0-1
+                      fastSpinMs       knob detents closer than this count as a fast spin
+                      knobTapMs        knob press shorter than this is a tap
+                      fallbackProfile  profile used when no app matches
+                      autoMeeting      pin the meeting profile during calls (true/false)
+                      meetingUrls      {"host": "profile"} for browser meetings
+                      meetingDefault   profile for meetings with no URL match
+                      bootAnimation    play the boot animation at power-up (true/false)
+                      screenDimSec     idle seconds before the OLED dims (0 = never, max 3600)
+                      screenSleepSec   idle seconds before the screen sleeps (0 = never, max 7200)
+                      screenSaver      what shows while asleep: snake, bounce, stars or off
+                      screenOffSec     idle seconds before the saver stops and the panel turns off (0 = never, max 86400)
+                      ledSleep         LED off while the screen sleeps (true/false)
+
+                    Values are parsed as JSON when possible, else taken as strings; true/false also
+                    accept yes/no and on/off. Keep dim <= sleep <= off.
 
                     Examples:
                       cutpad settings
                       cutpad settings set brightness=0.3 autoMeeting=false
+                      cutpad settings set screenSleepSec=300 screenSaver=stars
+                      cutpad settings set screenDimSec=0 screenSleepSec=0 bootAnimation=false
                       cutpad settings set 'meetingUrls={"meet.google.com":"meet","teams.microsoft.com":"meet"}'
                     """, maxPos: -1) { a, c in
             let sub = a.pos.first ?? "get"
@@ -398,9 +416,8 @@ enum Commands {
                 guard !pairs.isEmpty else { throw UsageError(message: "usage: cutpad settings set key=value…") }
                 var s: JSON = .object([])
                 for kv in pairs {
-                    guard let eq = kv.firstIndex(of: "=") else { throw UsageError(message: "expected key=value, got '\(kv)'") }
-                    let k = String(kv[..<eq]), v = String(kv[kv.index(after: eq)...])
-                    s[k] = (try? JSON.parse(v)) ?? JSON(v)
+                    let (k, v) = try Settings.parsePair(kv)
+                    s[k] = v
                 }
                 let r = try c.call("settings.set", .object([("settings", s)]))
                 let rows = (r.object ?? []).map { [$0.0, $0.1.object != nil ? $0.1.serialized() : $0.1.text] }

@@ -122,6 +122,35 @@ enum SelfTest {
             let a = try? JSONDecoder().decode(Action.self, from: Data(s.utf8))
             check(a.map(ProfileCoding.compactAction) == s, "action \(s)", a.map(ProfileCoding.compactAction) ?? "decode failed")
         }
+        // Screen settings: missing keys → defaults; present keys round-trip; validation.
+        if let old = try? JSONDecoder().decode(Settings.self, from: Data(#"{"brightness":0.2}"#.utf8)) {
+            check(old.bootAnimation && old.screenDimSec == 30 && old.screenSleepSec == 120 && old.screenSaver == "snake"
+                  && old.screenOffSec == 1800 && old.ledSleep, "settings without screen keys get defaults")
+            var s2 = old
+            s2.bootAnimation = false; s2.screenDimSec = 0; s2.screenSleepSec = 300; s2.screenSaver = "stars"
+            s2.screenOffSec = 0; s2.ledSleep = false
+            let rt = (try? JSONEncoder().encode(s2)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
+            check(rt == s2, "screen settings round-trip")
+        } else {
+            check(false, "decode settings without screen keys")
+        }
+        if var doc = try? ProfileCoding.decode(Data(contentsOf: specURL)) {
+            func settingIssues(_ f: (inout Settings) -> Void) -> [Issue] {
+                var d = doc; f(&d.settings)
+                return Validator.validate(d).filter { $0.message.hasPrefix("Settings: screen") }
+            }
+            doc.settings = Settings()
+            check(settingIssues { _ in }.isEmpty, "default screen settings validate cleanly")
+            check(settingIssues { $0.screenSaver = "matrix" }.contains { $0.severity == .error }, "bad screenSaver → error")
+            check(settingIssues { $0.screenDimSec = 4000 }.contains { $0.severity == .error }, "screenDimSec out of range → error")
+            check(settingIssues { $0.screenSleepSec = -1 }.contains { $0.severity == .error }, "screenSleepSec out of range → error")
+            check(settingIssues { $0.screenOffSec = 90000 }.contains { $0.severity == .error }, "screenOffSec out of range → error")
+            let order = settingIssues { $0.screenDimSec = 300; $0.screenSleepSec = 60; $0.screenOffSec = 30 }
+            check(order.count == 2 && order.allSatisfy { $0.severity == .warning }, "dim > sleep > off → 2 warnings",
+                  order.map(\.message).joined(separator: "; "))
+            check(settingIssues { $0.screenDimSec = 300; $0.screenSleepSec = 0; $0.screenOffSec = 0 }.isEmpty,
+                  "0 (never) skips order warnings")
+        }
         // Bundled copy matches spec.
         if let u = ProfileStore.bundledDefaultURL(), let b = try? Data(contentsOf: u), let spec = try? Data(contentsOf: specURL) {
             check(jsonEqual(b, spec), "bundled default matches spec (\(u.path))")
@@ -280,6 +309,22 @@ enum SelfTest {
         check(await waitUntil(2) { dev.lines.contains("PROFILE code") && dev.lines.contains("TOAST HI") }, "PROFILE/TOAST sent")
         link.pin("meet"); link.unpin()
         check(await waitUntil(2) { dev.lines.contains("PIN meet") }, "PIN sent")
+
+        // Screen: previews, Mac display sleep/lock → SLEEP/WAKE, device SLEEP 1|0.
+        link.previewSaver("bounce"); link.previewBootAnimation()
+        check(await waitUntil(2) { dev.lines.contains("SAVER bounce 10") && dev.lines.contains("BOOTANIM") }, "SAVER/BOOTANIM sent")
+        let sleeps = { dev.lines.filter { $0 == "SLEEP" }.count }, wakes = { dev.lines.filter { $0 == "WAKE" }.count }
+        link.setHostScreen(displayAsleep: true); link.setHostScreen(locked: true)
+        check(await waitUntil(2) { sleeps() == 1 }, "display sleep → one SLEEP")
+        link.setHostScreen(displayAsleep: false)
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        check(wakes() == 0, "display wake while locked → no WAKE yet")
+        link.setHostScreen(locked: false)
+        check(await waitUntil(2) { wakes() == 1 }, "unlock → WAKE")
+        dev.send("SLEEP 1")
+        check(await waitUntil(2) { link.padAsleep }, "device SLEEP 1 parsed")
+        dev.send("SLEEP 0")
+        check(await waitUntil(2) { !link.padAsleep }, "device SLEEP 0 parsed")
 
         // ERR line.
         dev.send("ERR profiles.json: bad thing")

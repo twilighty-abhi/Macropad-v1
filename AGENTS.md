@@ -25,6 +25,7 @@ the editor updates live, changes autosave, and auto-sync pushes them to the pad.
 | **Bind** | `bind` makes a label live: `mic`, `cam`, `speaker` (mute state) or `clock`. |
 | **Knob** | `label` ≤7; `turn.left/right` per detent; `fastLeft/fastRight` when spun fast (null = same); `press` = tap. Hold the knob + turn picks a profile (built in). |
 | **Actions** | key chord, media key, typed text, J/K/L shuttle, profile switch, multi-step, or a host action run by the Mac app: open app/URL, shell, AppleScript, Shortcuts, mic/meeting controls. |
+| **Screen** | Global settings guard the OLED against burn-in: `screenDimSec` (idle s before dimming, default 30), `screenSleepSec` (before the screensaver, 120), `screenOffSec` (before the panel turns off, 1800); 0 = never, keep dim ≤ sleep ≤ off. `screenSaver` `snake`\|`bounce`\|`stars`\|`off`; `bootAnimation`, `ledSleep` (LED off while asleep) are true/false. A press while asleep only wakes the screen. The pad also sleeps when the Mac's display sleeps or locks. |
 | **Sync** | Automatic after every change. `cutpad sync` forces it; `cutpad validate` shows problems that block it. |
 
 Full JSON schema: spec/SPEC.md §2, or the MCP resource `cutpad://guide`.
@@ -49,6 +50,9 @@ cutpad key set desktop 3 --open-app Figma
 # Add a meeting profile from the template, used manually or pinned during calls
 cutpad profile create MEETING --template template.meeting
 cutpad settings set meetingDefault=meeting
+
+# Screen: screensaver after 5 idle minutes, starfield; no boot animation
+cutpad settings set screenSleepSec=300 screenSaver=stars bootAnimation=false
 
 # Profile for an app, auto-selected when it's frontmost
 cutpad profile create FIGMA --app Figma --template template.generic-app
@@ -93,7 +97,7 @@ Exit codes: `0` ok, `1` error (not found, validation, app unreachable), `2` usag
 | `key show\|clear <profile> <1-6\|knob>` · `key swap <profile> <a> <b>` | |
 | `presets [--kind key\|knob\|template] [--category C] [words…]` · `apps [query]` | look things up |
 | `validate [file]` · `sync [--no-wait]` · `show <profile>` (switch the pad now) | |
-| `settings [get]` · `settings set key=value…` | brightness, fastSpinMs, knobTapMs, fallbackProfile, autoMeeting, meetingUrls, meetingDefault |
+| `settings [get]` · `settings set key=value…` | brightness, fastSpinMs, knobTapMs, fallbackProfile, autoMeeting, meetingUrls, meetingDefault, bootAnimation, screenDimSec, screenSleepSec, screenSaver, screenOffSec, ledSleep (`settings --help` lists types and ranges) |
 | `export [ids…] [-o file]` · `import <file\|-> [--replace]` · `undo` | |
 | `raw <method> ['<params json>']` | any §9 method |
 | `mcp` | MCP server on stdio |

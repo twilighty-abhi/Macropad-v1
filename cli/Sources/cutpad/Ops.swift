@@ -215,3 +215,60 @@ final class Ops {
         do { return try JSON.parse(data) } catch { throw UsageError(message: "\(path): \(error)") }
     }
 }
+
+/// Global settings: typed checks for the keys the CLI knows, so `key=value` text and MCP JSON
+/// both reach the app as the right JSON type with a helpful message when a value is off.
+/// Unknown keys pass through unchanged (the app validates them).
+enum Settings {
+    static let screenSavers = ["snake", "bounce", "stars", "off"]
+    static let bools: Set<String> = ["autoMeeting", "bootAnimation", "ledSleep"]
+    /// Integer settings and their allowed ranges (seconds for the screen timers, 0 = never).
+    static let ints: [String: ClosedRange<Int>] = [
+        "screenDimSec": 0...3600, "screenSleepSec": 0...7200, "screenOffSec": 0...86400,
+    ]
+
+    /// Parse one `key=value` argument from the CLI.
+    static func parsePair(_ kv: String) throws -> (String, JSON) {
+        guard let eq = kv.firstIndex(of: "=") else { throw UsageError(message: "expected key=value, got '\(kv)'") }
+        let k = String(kv[..<eq]).trimmingCharacters(in: .whitespaces)
+        let v = String(kv[kv.index(after: eq)...])
+        guard !k.isEmpty else { throw UsageError(message: "expected key=value, got '\(kv)'") }
+        return (k, try normalize(k, (try? JSON.parse(v)) ?? JSON(v)))
+    }
+
+    /// Normalize every field of a partial settings object.
+    static func normalize(_ s: JSON) throws -> JSON {
+        guard let kv = s.object else { throw UsageError(message: "settings must be a JSON object") }
+        return .object(try kv.map { ($0.0, try normalize($0.0, $0.1)) })
+    }
+
+    static func normalize(_ key: String, _ v: JSON) throws -> JSON {
+        if bools.contains(key) {
+            if let b = v.bool { return JSON(b) }
+            switch v.text.lowercased() {
+            case "true", "yes", "on", "1": return JSON(true)
+            case "false", "no", "off", "0": return JSON(false)
+            default: throw UsageError(message: "\(key) must be true or false, got '\(v.text)'")
+            }
+        }
+        if let range = ints[key] {
+            let n = v.int ?? v.string.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            guard let n else { throw UsageError(message: "\(key) must be a whole number of seconds (0 = never), got '\(v.text)'") }
+            guard range.contains(n) else {
+                throw UsageError(message: "\(key) must be \(range.lowerBound)-\(range.upperBound) seconds (0 = never), got \(n)")
+            }
+            return JSON(n)
+        }
+        if key == "screenSaver" {
+            let name = v.text.lowercased().trimmingCharacters(in: .whitespaces)
+            guard v.string != nil, screenSavers.contains(name) else {
+                throw UsageError(message: "screenSaver must be one of \(screenSavers.joined(separator: ", ")) (off = screen off while asleep), got '\(v.text)'")
+            }
+            return JSON(name)
+        }
+        if key == "brightness", let x = v.number, !(0...1).contains(x) {
+            throw UsageError(message: "brightness must be 0-1, got \(v.text)")
+        }
+        return v
+    }
+}

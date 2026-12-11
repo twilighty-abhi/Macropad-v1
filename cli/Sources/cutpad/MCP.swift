@@ -401,16 +401,16 @@ final class MCPServer {
                 return (r["undone"]?.bool == true ? "Undone." : "Nothing to undo.", r)
             },
             Tool(name: "cutpad_get_settings", title: "Get settings",
-                 description: "Global settings: brightness (0-1), fastSpinMs, knobTapMs, fallbackProfile, autoMeeting, meetingUrls {host: profile}, meetingDefault.",
+                 description: "Global settings: brightness (0-1), fastSpinMs, knobTapMs, fallbackProfile, autoMeeting, meetingUrls {host: profile}, meetingDefault, and the OLED screen: bootAnimation (bool), screenDimSec, screenSleepSec, screenOffSec (idle seconds, 0 = never), screenSaver (snake|bounce|stars|off), ledSleep (bool).",
                  schema: S.schema([]), readOnly: true) { _ in
                 let r = try self.ops.call("settings.get")
                 return ("", r)
             },
             Tool(name: "cutpad_set_settings", title: "Change settings",
-                 description: "Change global settings; pass only the fields to change.",
-                 schema: S.schema([("settings", S.o("Partial settings object, e.g. {\"brightness\":0.3}."))], required: ["settings"])) { a in
+                 description: "Change global settings; pass only the fields to change. Screen: screenDimSec 0-3600, screenSleepSec 0-7200, screenOffSec 0-86400 (idle seconds, 0 = never; keep dim <= sleep <= off), screenSaver snake|bounce|stars|off, bootAnimation and ledSleep true/false.",
+                 schema: S.schema([("settings", S.o("Partial settings object, e.g. {\"brightness\":0.3} or {\"screenSleepSec\":300,\"screenSaver\":\"stars\"}."))], required: ["settings"])) { a in
                 guard let s = try self.obj(a, "settings") else { throw UsageError(message: "missing required argument 'settings'") }
-                let r = try self.ops.call("settings.set", .object([("settings", s)]))
+                let r = try self.ops.call("settings.set", .object([("settings", try Settings.normalize(s))]))
                 return ("Saved.", r)
             },
             Tool(name: "cutpad_export", title: "Export profiles",
@@ -453,6 +453,12 @@ final class MCPServer {
           `bind` makes the label live (mic/cam/speaker mute state, clock).
         - **Knob**: `{label ≤7, turn: {left, right, fastLeft|null, fastRight|null}, press: Action}`.
         - Text is uppercase ASCII on the OLED.
+        - **Settings** (cutpad_set_settings, global): brightness 0-1, fastSpinMs, knobTapMs, fallbackProfile, autoMeeting,
+          meetingUrls {host: profile}, meetingDefault. Screen: `screenDimSec` (idle seconds before the OLED dims, default 30),
+          `screenSleepSec` (before the screensaver starts, 120), `screenOffSec` (before the panel turns fully off, 1800);
+          0 = never, keep dim <= sleep <= off. `screenSaver`: "snake" | "bounce" | "stars" | "off". `bootAnimation` and
+          `ledSleep` (LED off while asleep) are booleans. A key or knob press while asleep only wakes the screen.
+          The app also puts the pad to sleep when the Mac's display sleeps or the screen locks, and wakes it after.
 
         ## Actions
         - `{"type":"keys","keys":["CMD","SHIFT","FOUR"]}` key chord

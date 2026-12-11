@@ -32,7 +32,14 @@ The app finds the drive as a mounted volume containing `boot_out.txt` whose text
     "autoMeeting": true,         // app: pin a meeting profile while mic/camera is in use
     "meetingUrls": {"meet.google.com": "meet", "zoom.us": "zoom-web", "app.zoom.us": "zoom-web"},
                                  // URL host (suffix match) of a browser tab -> profile to pin
-    "meetingDefault": "meet"     // pinned when mic/camera is in use but no URL matched
+    "meetingDefault": "meet",    // pinned when mic/camera is in use but no URL matched
+    "bootAnimation": true,       // CUTPAD wordmark animation (~1.2 s) at power-up/reload
+    "screenDimSec": 30,          // idle seconds before the OLED dims; 0 = never (0-3600)
+    "screenSleepSec": 120,       // idle seconds before the screensaver starts; 0 = never (0-7200)
+    "screenSaver": "snake",      // while asleep: "snake" (self-playing) | "bounce" (CUTPAD logo)
+                                 //   | "stars" (starfield) | "off" (panel off)
+    "screenOffSec": 1800,        // idle seconds before the panel turns fully off; 0 = never (0-86400)
+    "ledSleep": true             // NeoPixel off while asleep
   },
   "profiles": [ Profile, ... ]
 }
@@ -117,6 +124,10 @@ Host → device
 | `STATE <slot> <0\|1>` | 1 = draw that key label inverted (e.g. mic muted). Reset on profile change. |
 | `TOAST <text>` | Show text big for 0.7 s |
 | `RELOAD` | `supervisor.reload()` |
+| `SLEEP` | Sleep now: start `settings.screenSaver` (app sends it when the Mac's display sleeps or the screen locks). Ignored if already asleep. |
+| `WAKE` | Wake now (Mac display wakes / unlocks); resets the idle timer. |
+| `SAVER <name> [sec]` | Preview screensaver `snake`\|`bounce`\|`stars`\|`off` for `sec` seconds (1–600, default 10) at full contrast, LED unchanged, then back to the UI. Any input ends it (swallowed). Not reported as `SLEEP`. Bad name/seconds → `ERR bad SAVER <arg>`. |
+| `BOOTANIM` | Replay the boot animation (~1.2 s; the pad is busy meanwhile, input is queued). |
 
 Device → host
 | Line | Meaning |
@@ -127,6 +138,7 @@ Device → host
 | `EV KEY <0-5> DOWN\|UP` | Raw key events (for the app's live view / "press a key to select it") |
 | `EV KNOB <+n\|-n>` · `EV KNOB DOWN\|UP` | Raw knob events |
 | `ERR <text>` | e.g. `ERR profiles.json: <reason>` |
+| `SLEEP 1` / `SLEEP 0` | The screen went to sleep (saver or panel off) / woke up. `SLEEP 1` is repeated after `HELLO` while asleep. |
 
 Device writes only when `usb_cdc.data.connected`, with `write_timeout = 0` (never block).
 Host considers the device gone if a write fails; reconnects every 2 s.
@@ -142,6 +154,25 @@ STATE=1. NeoPixel: profile colour; white flash on actions; green/orange while sh
 Knob: turn = `knob.turn` (fast spin → fastLeft/Right if set); tap = `knob.press`;
 hold + turn = choose profile among all profiles (release to confirm; runs `onEnter`).
 Last manual profile per app is remembered; current profile index persists in `nvm`.
+
+Boot: unless `settings.bootAnimation` is false, "CUTPAD" is wiped in left to right with an
+underline, then `v<fw>` shows (~1.2 s) before the UI. After the animation there is no
+`>PROFILE` toast (the header shows the profile); `PROFILE ERR` still shows if loading failed.
+
+Idle, dim and sleep: idle time is reset by key presses, knob turns/presses and visible host
+activity (`TOAST`, `PROFILE`, a `PIN`/`UNPIN`/`APP` that changes the profile, a `VALUE` that
+changes). `APP` heartbeats, `LABEL` and `STATE` do not reset it. Timers run independently from
+the last activity: after `screenDimSec` the OLED contrast drops (input then wakes it **and**
+acts); after `screenSleepSec` the normal UI is replaced by `screenSaver` at low contrast and
+the device sends `SLEEP 1`; after `screenOffSec` the saver stops and the panel is switched off
+(`display.sleep()`). While asleep (saver or off) the NeoPixel is off if `ledSleep`. Any key
+press, knob press or knob turn while asleep only wakes the screen: the press and its release
+are swallowed (no action, no `EV`), and knob turns keep being ignored until the knob has been
+still for 0.4 s. `TOAST`, `PROFILE`, `WAKE` and a `PIN`/`UNPIN` that changes the profile wake
+it too; then the device sends `SLEEP 0`. Savers: **snake** plays itself on a 32×16 grid
+(~11 fps, chases food while keeping room to escape, restarts at length 96 or when stuck);
+**bounce** drifts a small CUTPAD label diagonally off the edges; **stars** is a 32-star
+parallax field. All keep moving, so no pixel stays lit (burn-in).
 
 ## 5. Meeting mode (Mac app)
 

@@ -101,10 +101,24 @@ Pad-side actions work without the app. Mac-side actions need CutPad running; oth
 |---|---|
 | General | Launch at login, auto-sync, press-a-key-to-select, open the Setup checklist |
 | Meetings | Switch to a meeting profile during calls, which profile for which call website, browser extension status |
-| Pad | LED brightness, fast-spin threshold, knob tap time, profile for apps without their own |
+| Pad | LED brightness, fast-spin threshold, knob tap time, profile for apps without their own, and the screen (below) |
 | Device | Connection, firmware version, Reload Pad, Sync Now, import and export `.cutpad` files, the serial log, Restore Default Profiles |
 
 <p align="center"><img src="images/settings-pad.png" alt="Pad settings" width="560"></p>
+
+### Screen
+
+OLEDs burn in where the same pixels stay lit for hours, so the pad rests its screen when you leave it alone. The **Screen** section of **Settings › Pad** sets:
+
+- **Boot animation:** the CutPad animation at power-up or reload (about 1.5 s). **Play** shows it on the pad now.
+- **Dim after** (default 30 s): the OLED drops to low contrast. Input wakes it and works as normal.
+- **Sleep after** (default 2 min): the screensaver starts: **Snake** (plays itself), **Bounce** (the CutPad logo drifting), **Stars** (a starfield) or **Off** (blank). **Preview** shows it on the pad for 10 seconds.
+- **Turn off after** (default 30 min): the screensaver stops and the panel turns fully off.
+- **Light off while asleep:** the LED goes dark too.
+
+"Never" turns a timer off. Times count from the last thing you did on the pad: a key, the knob, or something the Mac shows (a toast, a profile switch). While the screen sleeps, the first key press or knob turn only wakes it and fires nothing.
+
+CutPad also follows the Mac: when the display sleeps or the screen locks, the app sends `SLEEP` and the pad sleeps right away; when the display wakes or you unlock, it sends `WAKE`. From the shell: `cutpad settings set screenSleepSec=300 screenSaver=stars`.
 
 ## Live state on the pad
 

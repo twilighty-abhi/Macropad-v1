@@ -167,6 +167,18 @@ struct Settings: Codable, Hashable {
     var autoMeeting: Bool = true
     var meetingUrls: [String: String] = ["meet.google.com": "meet", "zoom.us": "zoom-web", "app.zoom.us": "zoom-web"]
     var meetingDefault: String = "meet"
+    // Screen care (burn-in / power). Seconds of idle; 0 = never.
+    var bootAnimation: Bool = true
+    var screenDimSec: Int = 30
+    var screenSleepSec: Int = 120
+    var screenSaver: String = "snake"
+    var screenOffSec: Int = 1800
+    var ledSleep: Bool = true
+
+    static let screenSavers = ["snake", "bounce", "stars", "off"]
+    static let screenDimRange = 0...3600
+    static let screenSleepRange = 0...7200
+    static let screenOffRange = 0...86400
 
     init() {}
 
@@ -180,6 +192,12 @@ struct Settings: Codable, Hashable {
         autoMeeting = try c.decodeIfPresent(Bool.self, forKey: .autoMeeting) ?? d.autoMeeting
         meetingUrls = try c.decodeIfPresent([String: String].self, forKey: .meetingUrls) ?? d.meetingUrls
         meetingDefault = try c.decodeIfPresent(String.self, forKey: .meetingDefault) ?? d.meetingDefault
+        bootAnimation = try c.decodeIfPresent(Bool.self, forKey: .bootAnimation) ?? d.bootAnimation
+        screenDimSec = try c.decodeIfPresent(Int.self, forKey: .screenDimSec) ?? d.screenDimSec
+        screenSleepSec = try c.decodeIfPresent(Int.self, forKey: .screenSleepSec) ?? d.screenSleepSec
+        screenSaver = try c.decodeIfPresent(String.self, forKey: .screenSaver) ?? d.screenSaver
+        screenOffSec = try c.decodeIfPresent(Int.self, forKey: .screenOffSec) ?? d.screenOffSec
+        ledSleep = try c.decodeIfPresent(Bool.self, forKey: .ledSleep) ?? d.ledSleep
     }
 }
 

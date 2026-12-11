@@ -164,7 +164,7 @@ profiles=[
    key("APPS",{"type":"profile","to":"launch"},"LAUNCH"),
    key("SPACES",K("CTRL","UP_ARROW"),"MISSION",hold("SPACES",K("CTRL","LEFT_ARROW"),K("CTRL","RIGHT_ARROW")))]),
 ]
-data={"version":1,"settings":{"brightness":0.15,"fastSpinMs":35,"knobTapMs":450,"fallbackProfile":"desktop","autoMeeting":True,"meetingUrls":{"meet.google.com":"meet","zoom.us":"zoom-web","app.zoom.us":"zoom-web"},"meetingDefault":"meet"},"profiles":profiles}
+data={"version":1,"settings":{"brightness":0.15,"fastSpinMs":35,"knobTapMs":450,"fallbackProfile":"desktop","autoMeeting":True,"meetingUrls":{"meet.google.com":"meet","zoom.us":"zoom-web","app.zoom.us":"zoom-web"},"meetingDefault":"meet","bootAnimation":True,"screenDimSec":30,"screenSleepSec":120,"screenSaver":"snake","screenOffSec":1800,"ledSleep":True},"profiles":profiles}
 for p in profiles:
     assert len(p["name"])<=10, p["name"]
     for k in p["keys"]:

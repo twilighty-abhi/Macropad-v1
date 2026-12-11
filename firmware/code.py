@@ -9,6 +9,8 @@
 # KNOB  turn = profile knob.turn (fast spin -> fastLeft/fastRight)
 #       tap  = knob.press      hold+turn = choose profile (release to confirm)
 # KEYS  tap  = key.tap         hold+turn = key.hold scrub (if the key has one)
+# IDLE  dim after screenDimSec, screensaver after screenSleepSec, panel off
+#       after screenOffSec. Input while asleep only wakes the screen.
 #
 # Pins: keys B1..B6 = D10 D9 D8 D3 D6 D7 · encoder A/B = D0 D1 · knob btn = D2
 #       OLED SDA/SCL = D4/D5
@@ -17,6 +19,8 @@
 import gc
 import json
 import time
+import random
+import array
 import board
 import busio
 import displayio
@@ -37,7 +41,7 @@ from adafruit_hid.keycode import Keycode
 from adafruit_hid.consumer_control import ConsumerControl
 from adafruit_hid.consumer_control_code import ConsumerControlCode
 
-FW_VERSION = "2.2.0"
+FW_VERSION = "2.3.0"
 DEBUG = False            # True enables the SIM test command
 PROFILES_PATH = "/profiles.json"
 
@@ -47,6 +51,10 @@ HOST_TIMEOUT = 6.0
 CONFIRM_TIME = 1.0
 SCRUB_SHOW_AFTER = 0.25
 LOAD_RESERVE = 40960     # bytes held back while loading profiles (display + runtime)
+CONTRAST = 1.0           # OLED contrast when awake (display.brightness)
+CONTRAST_DIM = 0.05      # dimmed and while the screensaver runs
+WAKE_GRACE = 0.4         # knob turns this soon after a wake (or a swallowed turn) are ignored
+SAVERS = ("snake", "bounce", "stars", "off")
 
 # Compiled action: None or a tuple whose first item is the type.
 A_KEYS = const(0)      # (A_KEYS, bytes of keycodes)
@@ -277,10 +285,24 @@ fast_spin = 0.035
 knob_tap_max = 0.45
 fallback_id = "desktop"
 using_builtin = False
+boot_anim = True       # bootAnimation
+dim_sec = 30           # screenDimSec, 0 = never
+sleep_sec = 120        # screenSleepSec, 0 = never
+off_sec = 1800         # screenOffSec, 0 = never
+saver_name = "snake"   # screenSaver, one of SAVERS
+led_sleep = True       # ledSleep
+
+
+def int_setting(st, key, default, hi):
+    v = st.get(key)
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return int(max(0, min(hi, v)))
+    return default
 
 
 def apply_settings(st):
     global brightness, fast_spin, knob_tap_max, fallback_id
+    global boot_anim, dim_sec, sleep_sec, off_sec, saver_name, led_sleep
     if not isinstance(st, dict):
         return
     v = st.get("brightness")
@@ -295,6 +317,18 @@ def apply_settings(st):
     v = st.get("fallbackProfile")
     if isinstance(v, str) and v:
         fallback_id = v
+    v = st.get("bootAnimation")
+    if isinstance(v, bool):
+        boot_anim = v
+    v = st.get("ledSleep")
+    if isinstance(v, bool):
+        led_sleep = v
+    v = st.get("screenSaver")
+    if v in SAVERS:
+        saver_name = v
+    dim_sec = int_setting(st, "screenDimSec", dim_sec, 3600)
+    sleep_sec = int_setting(st, "screenSleepSec", sleep_sec, 7200)
+    off_sec = int_setting(st, "screenOffSec", off_sec, 86400)
 
 
 def scan_json(f, on_member, on_profile):
@@ -512,6 +546,10 @@ i2c = busio.I2C(scl=board.D5, sda=board.D4, frequency=400_000)
 bus = i2cdisplaybus.I2CDisplayBus(i2c, device_address=0x3C)
 display = adafruit_displayio_ssd1306.SSD1306(bus, width=128, height=64)
 display.auto_refresh = False
+try:
+    display.brightness = CONTRAST
+except (AttributeError, ValueError, RuntimeError, NotImplementedError):
+    pass
 
 pixel = neopixel.NeoPixel(board.NEOPIXEL, 1, brightness=brightness, auto_write=True)
 encoder = rotaryio.IncrementalEncoder(board.D0, board.D1)
@@ -538,6 +576,9 @@ BAR_X, BAR_Y, BAR_W, BAR_H = 14, 36, 100, 5
 BAR_IN = BAR_W - 2   # fill width at 100%
 try:
     import vectorio
+except ImportError:
+    vectorio = None
+if vectorio is not None:
     root.append(vectorio.Rectangle(pixel_shader=white, width=128, height=11, x=0, y=0))
     bar = displayio.Group()
     bar.append(vectorio.Rectangle(pixel_shader=white, width=BAR_W, height=BAR_H,
@@ -549,8 +590,6 @@ try:
     bar_fill.hidden = True
     bar.append(bar_fill)
     bar.hidden = True
-except ImportError:
-    pass
 
 title = label.Label(FONT, text="", color=0x000000, x=2, y=5)
 status = label.Label(FONT, text="", color=0x000000, anchor_point=(1.0, 0.5),
@@ -820,28 +859,55 @@ def on_host_line(line, now):
         if arg and arg != host_app:
             host_app = arg
             if pinned is None:
-                set_profile(profile_for_app(arg))
+                i = profile_for_app(arg)
+                if i != cur:
+                    poke(now, False)   # visible change: resets idle, does not wake
+                set_profile(i)
     elif cmd == "HELLO":
         send_hello()
         p = PROFILES[cur]
         send("PROFILE %s %s" % (p[P_ID], p[P_NAME]))
         for e in load_errors:
             send("ERR " + e)
+        if slept:
+            send("SLEEP 1")
     elif cmd == "PROFILE" or cmd == "PIN":
         i = profile_index(arg.strip())
         if i is None:
             send("ERR unknown profile " + arg)
         elif cmd == "PIN":
+            if pinned != i or cur != i:
+                poke(now)         # PIN is re-sent; only a real change wakes
             pinned = i
             set_profile(i)
         else:
+            poke(now)
             set_profile(i)
             remember(i)
     elif cmd == "UNPIN":
         if pinned is not None:
             pinned = None
             if host_app:
-                set_profile(profile_for_app(host_app))
+                i = profile_for_app(host_app)
+                if i != cur:
+                    poke(now)
+                set_profile(i)
+    elif cmd == "SLEEP":
+        if scr < S_SAVER or preview_end:
+            go_sleep(now)
+    elif cmd == "WAKE":
+        wake(now)
+    elif cmd == "SAVER":
+        bits = arg.split()
+        sec = bits[1] if len(bits) > 1 else "10"
+        if not bits or bits[0] not in SAVERS or not sec.isdigit() or not 0 < int(sec) <= 600:
+            send("ERR bad SAVER " + arg[:40])
+        else:
+            go_sleep(now, bits[0], int(sec))
+    elif cmd == "BOOTANIM":
+        wake(now)
+        boot_animation()
+        poke(time.monotonic())
     elif cmd == "LABEL":
         bits = arg.split(" ", 1)
         n = slot_index(bits[0])
@@ -859,14 +925,15 @@ def on_host_line(line, now):
             inverted[n] = bits[1] == "1"
     elif cmd == "VALUE":
         if not arg:
-            value_n = None
-            value_text = None
+            v = (None, None)
         else:
             v = parse_value(arg)
             if v is None:
                 send("ERR bad VALUE " + arg[:40])
-            else:
-                value_n, value_text = v
+        if v is not None:
+            if v[0] != value_n or v[1] != value_text:
+                poke(now, False)   # a changed VALUE resets idle, does not wake
+            value_n, value_text = v
     elif cmd == "KEYS":
         # Host asks the pad to type a chord, e.g. "KEYS CMD D" (meeting fallback, §8).
         try:
@@ -878,6 +945,7 @@ def on_host_line(line, now):
         else:
             run((A_KEYS, codes))
     elif cmd == "TOAST":
+        poke(now)
         toast(arg[:10])
     elif cmd == "RELOAD":
         supervisor.reload()
@@ -1008,7 +1076,9 @@ led_color = None
 
 def update_led(now):
     global led_color
-    if preview_i is not None:
+    if scr >= S_SAVER and led_sleep and not preview_end:
+        c = 0                     # asleep: LED off (ledSleep)
+    elif preview_i is not None:
         c = PROFILES[preview_i][P_COLOR]
     elif shuttle_speed:
         c = 0x00FF00 if shuttle_speed > 0 else 0xFF3C00
@@ -1022,8 +1092,481 @@ def update_led(now):
 
 
 # --------------------------------------------------------------------------
+# SCREEN SLEEP, SCREENSAVERS, BOOT ANIMATION
+# A saver is created when the screen goes to sleep and dropped on wake, so
+# it only uses RAM while it runs (snake ~1.5 KB, stars ~1.3 KB). step()
+# changes only what moved and never allocates; it runs from the main loop
+# every `period` seconds.
+# --------------------------------------------------------------------------
+def palette2():
+    pal = displayio.Palette(2)
+    pal[0] = 0x000000
+    pal[1] = 0xFFFFFF
+    return pal
+
+
+SN_W = const(32)        # snake grid: 32 x 16 cells of 4 x 4 px
+SN_H = const(16)
+SN_N = const(512)
+SN_MAX = const(96)      # restart when the snake gets this long
+SN_RING = const(128)    # body ring buffer size (> SN_MAX)
+SN_STALL = const(600)   # restart after this many steps without food (loops)
+
+
+class Snake:
+    """Self-playing snake. Greedy towards the food, but only into cells that
+    leave enough room (flood fill); otherwise the move with the most room."""
+    period = 0.09
+
+    def __init__(self, tg=None):
+        self.occ = bytearray(SN_N)       # 1 = body
+        self.seen = bytearray(SN_N)      # flood-fill marks (stamp per fill)
+        self.stamp = 0
+        self.q = array.array("H", range(SN_RING))    # flood queue
+        self.body = array.array("H", range(SN_RING)) # ring: tail .. head
+        self.group = None
+        self.tg = tg
+        if tg is None:
+            # tiles: 0 blank, 1 body (3x3 block), 2 food (3x3 ring)
+            tiles = displayio.Bitmap(12, 4, 2)
+            for y in range(3):
+                for x in range(3):
+                    tiles[4 + x, y] = 1
+                    if x != 1 or y != 1:
+                        tiles[8 + x, y] = 1
+            self.tg = displayio.TileGrid(tiles, pixel_shader=palette2(), width=SN_W,
+                                         height=SN_H, tile_width=4, tile_height=4)
+            self.group = displayio.Group()
+            self.group.append(self.tg)
+        self.reset()
+
+    def reset(self):
+        occ = self.occ
+        tg = self.tg
+        for i in range(SN_N):
+            occ[i] = 0
+            tg[i] = 0
+        y = random.randrange(2, SN_H - 2)
+        x = random.randrange(2, 10)
+        for n in range(3):
+            c = y * SN_W + x + n
+            self.body[n] = c
+            occ[c] = 1
+            tg[c] = 1
+        self.ti = 0
+        self.hi = 2
+        self.length = 3
+        self.dir = 0                     # 0 right, 1 down, 2 left, 3 up
+        self.hunger = 0
+        self.dead = 0
+        self.place_food()
+
+    def place_food(self):
+        occ = self.occ
+        f = -1
+        for _ in range(40):
+            c = random.randrange(SN_N)
+            if not occ[c]:
+                f = c
+                break
+        if f < 0:
+            for c in range(SN_N):
+                if not occ[c]:
+                    f = c
+                    break
+        self.food = f
+        if f >= 0:
+            self.tg[f] = 2
+
+    def flood(self, s, cap):
+        """Free cells reachable from s (s included), counting up to cap."""
+        st = self.stamp + 1
+        if st > 255:
+            seen = self.seen
+            for i in range(SN_N):
+                seen[i] = 0
+            st = 1
+        self.stamp = st
+        occ = self.occ
+        seen = self.seen
+        q = self.q
+        seen[s] = st
+        q[0] = s
+        qh = 0
+        qt = 1
+        while qh < qt:
+            c = q[qh]
+            qh += 1
+            x = c & 31
+            for d in range(4):            # no tuples here: this runs per cell
+                if d == 0:
+                    if x == 0:
+                        continue
+                    n = c - 1
+                elif d == 1:
+                    if x == SN_W - 1:
+                        continue
+                    n = c + 1
+                elif d == 2:
+                    n = c - SN_W
+                    if n < 0:
+                        continue
+                else:
+                    n = c + SN_W
+                    if n >= SN_N:
+                        continue
+                if not occ[n] and seen[n] != st:
+                    seen[n] = st
+                    q[qt] = n
+                    qt += 1
+                    if qt >= cap:
+                        return qt
+        return qt
+
+    def choose(self):
+        """Direction 0-3 for the next move, or -1 if every move is fatal."""
+        h = self.body[self.hi]
+        hx = h & 31
+        hy = h >> 5
+        f = self.food
+        fx = f & 31
+        fy = f >> 5
+        tail = self.body[self.ti]
+        cap = self.length + 4
+        best = -1
+        best_score = -1
+        for d in range(4):
+            if d == self.dir ^ 2:
+                continue                  # no reversing into the neck
+            if d == 0:
+                if hx == SN_W - 1:
+                    continue
+                n = h + 1
+            elif d == 2:
+                if hx == 0:
+                    continue
+                n = h - 1
+            elif d == 1:
+                if hy == SN_H - 1:
+                    continue
+                n = h + SN_W
+            else:
+                if hy == 0:
+                    continue
+                n = h - SN_W
+            free_tail = n == tail and n != f   # the tail moves away this step
+            if self.occ[n] and not free_tail:
+                continue
+            if free_tail:
+                space = cap
+            else:
+                space = self.flood(n, cap)
+            dist = abs((n & 31) - fx) + abs((n >> 5) - fy)
+            if space >= cap:
+                score = 1000000 + (64 - dist) * 1000 + space
+            else:
+                score = space * 1000 + 64 - dist
+            if score > best_score:
+                best_score = score
+                best = d
+        return best
+
+    def step(self):
+        if self.dead:
+            self.dead -= 1
+            if not self.dead:
+                self.reset()
+            return
+        d = self.choose()
+        if d < 0 or self.food < 0 or self.hunger > SN_STALL:
+            self.dead = 8                 # pause on the final frame, then restart
+            return
+        self.dir = d
+        h = self.body[self.hi]
+        if d == 0:
+            n = h + 1
+        elif d == 1:
+            n = h + SN_W
+        elif d == 2:
+            n = h - 1
+        else:
+            n = h - SN_W
+        if n == self.food:
+            self.length += 1
+            self.hunger = 0
+            grow = True
+        else:
+            self.hunger += 1
+            grow = False
+            t = self.body[self.ti]        # move the tail first (head may take its cell)
+            self.ti = (self.ti + 1) % SN_RING
+            self.occ[t] = 0
+            self.tg[t] = 0
+        self.hi = (self.hi + 1) % SN_RING
+        self.body[self.hi] = n
+        self.occ[n] = 1
+        self.tg[n] = 1
+        if grow:
+            if self.length >= SN_MAX:
+                self.dead = 12
+            else:
+                self.place_food()
+
+
+class Bounce:
+    """CUTPAD logo drifting diagonally, bouncing off the edges."""
+    period = 0.06
+
+    def __init__(self):
+        self.group = displayio.Group()
+        lbl = label.Label(FONT, text="CUTPAD", color=0xFFFFFF,
+                          anchor_point=(0.0, 0.0), anchored_position=(0, 0))
+        self.group.append(lbl)
+        bb = lbl.bounding_box
+        self.xmax = max(1, 128 - bb[2])
+        self.ymax = max(1, 64 - bb[3])
+        self.group.x = random.randrange(self.xmax)
+        self.group.y = random.randrange(self.ymax)
+        self.dx = 1
+        self.dy = 1
+
+    def step(self):
+        g = self.group
+        x = g.x + self.dx
+        y = g.y + self.dy
+        if x <= 0 or x >= self.xmax:
+            self.dx = -self.dx
+        if y <= 0 or y >= self.ymax:
+            self.dy = -self.dy
+        g.x = max(0, min(self.xmax, x))
+        g.y = max(0, min(self.ymax, y))
+
+
+ST_N = const(32)
+
+
+class Stars:
+    """Parallax starfield drifting left (x in 1/4 px, speed 1-6 quarter px)."""
+    period = 0.05
+
+    def __init__(self):
+        self.bmp = displayio.Bitmap(128, 64, 2)
+        self.group = displayio.Group()
+        self.group.append(displayio.TileGrid(self.bmp, pixel_shader=palette2()))
+        self.x = [random.randrange(512) for _ in range(ST_N)]
+        self.y = [random.randrange(64) for _ in range(ST_N)]
+        self.v = [random.randrange(1, 7) for _ in range(ST_N)]
+        self.p = [0] * ST_N               # pixel index drawn last frame
+
+    def step(self):
+        bmp = self.bmp
+        for i in range(ST_N):
+            bmp[self.p[i]] = 0
+        for i in range(ST_N):
+            x = self.x[i] - self.v[i]
+            if x < 0:
+                x += 512
+                self.y[i] = random.randrange(64)
+                self.v[i] = random.randrange(1, 7)
+            self.x[i] = x
+            n = self.y[i] * 128 + (x >> 2)
+            bmp[n] = 1
+            self.p[i] = n
+
+
+S_AWAKE = const(0)
+S_DIM = const(1)
+S_SAVER = const(2)
+S_OFF = const(3)
+scr = S_AWAKE
+saver = None              # running Snake/Bounce/Stars, or None
+saver_next = 0.0
+preview_end = 0.0         # > 0 while a SAVER preview runs (not a real sleep)
+slept = False             # real sleep reported to the host (SLEEP 1)
+last_activity = 0.0
+wake_grace = 0.0
+swallow = 0               # bitmask of switches pressed while asleep (release ignored too)
+blank = None              # empty root group, only if display.sleep() is missing
+
+
+def set_contrast(v):
+    try:
+        display.brightness = v
+    except (AttributeError, ValueError, RuntimeError, NotImplementedError):
+        pass
+
+
+def panel_off():
+    global blank
+    try:
+        display.sleep()
+        return
+    except AttributeError:
+        pass
+    if blank is None:
+        blank = displayio.Group()
+    display.root_group = blank
+    set_contrast(0)
+    display.refresh(minimum_frames_per_second=0)
+
+
+def panel_on():
+    try:
+        display.wake()
+    except AttributeError:
+        pass
+
+
+def drop_saver():
+    """Stop the saver / turn the panel back on, showing the normal UI group."""
+    global saver, scr
+    if saver is not None or scr == S_OFF:
+        display.root_group = root
+    if saver is not None:
+        saver = None
+        gc.collect()
+    if scr == S_OFF:
+        panel_on()
+    scr = S_AWAKE
+
+
+def go_sleep(now, name=None, preview=0):
+    """Start the screensaver `name` (default: the configured one). preview =
+    seconds for a SAVER preview (not reported as sleep, LED stays on)."""
+    global saver, scr, saver_next, preview_end, slept
+    drop_saver()
+    if preview:
+        preview_end = now + preview
+        set_contrast(CONTRAST)
+    else:
+        preview_end = 0.0
+        set_contrast(CONTRAST_DIM)
+        if not slept:
+            slept = True
+            send("SLEEP 1")
+    name = name or saver_name
+    if name != "off":
+        gc.collect()
+        try:
+            saver = Snake() if name == "snake" else Bounce() if name == "bounce" else Stars()
+        except MemoryError:
+            saver = None
+            gc.collect()
+    if saver is None:
+        scr = S_OFF
+        panel_off()
+    else:
+        scr = S_SAVER
+        display.root_group = saver.group
+        saver_next = now
+
+
+def go_off():
+    global scr, slept
+    drop_saver()
+    scr = S_OFF
+    panel_off()
+    if not slept:
+        slept = True
+        send("SLEEP 1")
+
+
+def wake(now):
+    """Back to the normal UI at full contrast; resets the idle timer."""
+    global scr, preview_end, slept, last_activity, last_draw, led_color
+    if scr != S_AWAKE or preview_end:
+        set_contrast(CONTRAST)
+    if scr >= S_SAVER:
+        drop_saver()
+        last_draw = 0.0           # redraw now
+        led_color = None          # repaint the LED
+    scr = S_AWAKE
+    preview_end = 0.0
+    last_activity = now
+    if slept:
+        slept = False
+        send("SLEEP 0")
+
+
+def poke(now, wake_up=True):
+    """Visible activity: resets idle (undims). wake_up also ends sleep;
+    otherwise activity while asleep is ignored."""
+    global last_activity, scr
+    if scr >= S_SAVER:
+        if wake_up:
+            wake(now)
+        return
+    last_activity = now
+    if scr == S_DIM:
+        scr = S_AWAKE
+        set_contrast(CONTRAST)
+
+
+def screen_tick(now):
+    global scr, saver_next
+    if preview_end:
+        if now >= preview_end:
+            wake(now)
+            return
+    else:
+        idle = now - last_activity
+        if off_sec and idle >= off_sec:
+            if scr != S_OFF:
+                go_off()
+        elif scr < S_SAVER and sleep_sec and idle >= sleep_sec:
+            go_sleep(now)
+        elif scr == S_AWAKE and dim_sec and idle >= dim_sec:
+            scr = S_DIM
+            set_contrast(CONTRAST_DIM)
+    if saver is not None and now >= saver_next:
+        saver.step()
+        saver_next = now + saver.period
+        display.refresh(minimum_frames_per_second=0)
+
+
+def boot_animation():
+    """CUTPAD wordmark wiped in left to right with an underline, then the
+    firmware version (~1.2 s, blocking). Its objects are freed afterwards."""
+    g = displayio.Group()
+    g.append(label.Label(FONT, text="CUTPAD", color=0xFFFFFF, scale=3,
+                         anchor_point=(0.5, 0.5), anchored_position=(64, 24)))
+    ver = label.Label(FONT, text="v" + FW_VERSION, color=0xFFFFFF,
+                      anchor_point=(0.5, 0.5), anchored_position=(64, 54))
+    ver.hidden = True
+    g.append(ver)
+    cover = edge = line = None
+    if vectorio is not None:
+        cover = vectorio.Rectangle(pixel_shader=black, width=128, height=30, x=0, y=9)
+        edge = vectorio.Rectangle(pixel_shader=white, width=2, height=30, x=0, y=9)
+        line = vectorio.Rectangle(pixel_shader=white, width=1, height=2, x=10, y=42)
+        g.append(cover)
+        g.append(edge)
+        g.append(line)
+    set_contrast(CONTRAST)
+    display.root_group = g
+    if cover is not None:
+        for i in range(1, 17):
+            x = i * 8
+            cover.x = x
+            edge.x = min(126, x)
+            line.width = max(1, (108 * i) // 16)
+            display.refresh(minimum_frames_per_second=0)
+            time.sleep(0.03)
+        edge.hidden = True
+    ver.hidden = False
+    display.refresh(minimum_frames_per_second=0)
+    time.sleep(0.6)
+    display.root_group = root
+    g = cover = edge = line = ver = None
+    gc.collect()
+
+
+# --------------------------------------------------------------------------
 # MAIN LOOP
 # --------------------------------------------------------------------------
+last_draw = 0.0
+if boot_anim:
+    boot_animation()
 gc.collect()
 print("CUTPAD %s ready: %d profiles, free %d, alloc %d" % (
     FW_VERSION, len(PROFILES), gc.mem_free(), gc.mem_alloc()))
@@ -1032,9 +1575,9 @@ for e in load_errors:
     send("ERR " + e)
 if using_builtin or load_errors:
     toast("PROFILE ERR", ERROR_TOAST_TIME)
-else:
-    toast(">" + PROFILES[cur][P_NAME])
-last_draw = 0.0
+elif not boot_anim:
+    toast(">" + PROFILES[cur][P_NAME])   # after the animation the header says it
+last_activity = time.monotonic()
 
 def on_switch(k, pressed, now):
     """Key (0-5) or knob button (KNOB) pressed/released."""
@@ -1115,14 +1658,33 @@ while True:
     poll_host(now)
     event = switches.events.get()
     while event:
-        on_switch(event.key_number, event.pressed, now)
+        k = event.key_number
+        bit = 1 << k
+        if event.pressed and scr >= S_SAVER:
+            swallow |= bit        # asleep: this press (and its release) only wakes
+            wake(now)
+            wake_grace = now + WAKE_GRACE
+        elif swallow & bit:
+            if not event.pressed:
+                swallow &= ~bit
+        else:
+            poke(now)
+            on_switch(k, event.pressed, now)
         event = switches.events.get()
     pos = encoder.position
     if pos != last_pos:
         steps = pos - last_pos
         last_pos = pos
-        on_turn(steps, now)
+        if scr >= S_SAVER:
+            wake(now)
+            wake_grace = now + WAKE_GRACE
+        elif now < wake_grace:
+            wake_grace = now + WAKE_GRACE   # still spinning after a wake: ignore
+        else:
+            poke(now)
+            on_turn(steps, now)
+    screen_tick(now)
     update_led(now)
-    if now - last_draw > 0.05:
+    if scr < S_SAVER and now - last_draw > 0.05:
         draw(now)
         last_draw = now

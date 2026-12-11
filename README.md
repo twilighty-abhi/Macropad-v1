@@ -25,6 +25,7 @@ CUTPAD is a Seeed XIAO RP2040 running CircuitPython, wired to six mechanical swi
 - A knob with separate slow and fast-spin actions and a press action. **Hold the knob and turn** to pick any profile.
 - Keys can need a **double tap** (for LEAVE, QUIT and the like), show **live labels** (mic, camera, speaker mute, clock), and fire key chords, media keys, typed text, J/K/L shuttle, profile switches or multi-step macros.
 - Profiles live on the pad, so it keeps working when the app isn't running. The NeoPixel shows each profile's colour.
+- A boot animation, and **screen care** against OLED burn-in: the screen dims, runs a screensaver (snake, bounce, stars) and turns off when idle, and sleeps with your Mac's display.
 
 **CutPad.app (macOS 14+)**
 - Stream-Deck-style editor: pick a key on a picture of the pad, edit it, and **drag actions from a searchable library** of about 280 presets (media, system, apps, websites, meetings, editing apps and more).

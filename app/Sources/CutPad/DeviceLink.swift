@@ -70,6 +70,8 @@ final class DeviceLink: ObservableObject {
     @Published private(set) var currentProfileId: String?
     @Published private(set) var currentProfileName: String?
     @Published private(set) var lastError: String?
+    /// The pad's screen is asleep (screensaver or off), from `SLEEP 1|0`.
+    @Published private(set) var padAsleep = false
     /// High-frequency state lives in sub-objects so that knob spins and log lines don't
     /// invalidate views observing the link (menu bar item, menu, sidebar).
     let console = DeviceConsole()
@@ -103,6 +105,12 @@ final class DeviceLink: ObservableObject {
     private var ticksSinceHello = 0
     private var lastOpenError: String?
     private var workspaceObserver: NSObjectProtocol?
+    /// Display sleep/wake and screen lock/unlock observers (see observeHostScreen).
+    private var screenObservers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var macDisplayAsleep = false
+    private var macLocked = false
+    /// The Mac's screen is off or locked, so the pad has been told to `SLEEP`.
+    private var hostScreenAsleep: Bool { macDisplayAsleep || macLocked }
 
     init(portOverride: String? = ProcessInfo.processInfo.environment["CUTPAD_PORT"].flatMap { $0.isEmpty ? nil : $0 },
          heartbeatInterval: TimeInterval = 2.0) {
@@ -128,13 +136,43 @@ final class DeviceLink: ObservableObject {
         t.tolerance = min(0.3, heartbeatInterval / 4)
         RunLoop.main.add(t, forMode: .common)
         timer = t
+        observeHostScreen()
         connectIfNeeded()
+    }
+
+    /// Mirrors the Mac's display sleep and screen lock onto the pad: `SLEEP` when the
+    /// displays sleep or the screen locks, `WAKE` once they're awake and unlocked again.
+    private func observeHostScreen() {
+        guard screenObservers.isEmpty else { return }
+        let ws = NSWorkspace.shared.notificationCenter
+        let dist = DistributedNotificationCenter.default()
+        func watch(_ center: NotificationCenter, _ name: Notification.Name, _ f: @escaping @MainActor (DeviceLink) -> Void) {
+            let o = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if let self { f(self) } }
+            }
+            screenObservers.append((center, o))
+        }
+        watch(ws, NSWorkspace.screensDidSleepNotification) { $0.setHostScreen(displayAsleep: true) }
+        watch(ws, NSWorkspace.screensDidWakeNotification) { $0.setHostScreen(displayAsleep: false) }
+        watch(dist, Notification.Name("com.apple.screenIsLocked")) { $0.setHostScreen(locked: true) }
+        watch(dist, Notification.Name("com.apple.screenIsUnlocked")) { $0.setHostScreen(locked: false) }
+    }
+
+    /// Internal for tests.
+    func setHostScreen(displayAsleep: Bool? = nil, locked: Bool? = nil) {
+        let was = hostScreenAsleep
+        if let displayAsleep { macDisplayAsleep = displayAsleep }
+        if let locked { macLocked = locked }
+        guard hostScreenAsleep != was else { return }
+        send(hostScreenAsleep ? "SLEEP" : "WAKE")
     }
 
     func stop() {
         timer?.invalidate(); timer = nil
         if let o = workspaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(o) }
         workspaceObserver = nil
+        for (c, o) in screenObservers { c.removeObserver(o) }
+        screenObservers.removeAll()
         close(reason: "stopped")
     }
 
@@ -200,6 +238,7 @@ final class DeviceLink: ObservableObject {
         if !live.pressedKeys.isEmpty { live.pressedKeys = [] }
         if live.knobDown { live.knobDown = false }
         if pinnedId != nil { pinnedId = nil }
+        if padAsleep { padAsleep = false }
     }
 
     // MARK: Sending
@@ -225,6 +264,9 @@ final class DeviceLink: ObservableObject {
     func setState(_ slot: Slot, _ on: Bool) { send("STATE \(slot.wireName) \(on ? 1 : 0)") }
     /// §7: `VALUE <0-100|-> <text>`, or bare `VALUE` (nil) to clear.
     func setValue(_ line: String?) { send(line.map { "VALUE \($0)" } ?? "VALUE") }
+    /// Runs screensaver `name` on the pad for `seconds`, then returns (any input ends it).
+    func previewSaver(_ name: String, seconds: Int = 10) { send("SAVER \(name) \(seconds)") }
+    func previewBootAnimation() { send("BOOTANIM") }
 
     // MARK: Receiving
 
@@ -262,7 +304,10 @@ final class DeviceLink: ObservableObject {
             if deviceProfileCount != n { deviceProfileCount = n }
             if !connected { connected = true }
             if pinnedId != nil { pinnedId = nil }
+            if padAsleep { padAsleep = false }
             onHello?()
+            // A pad that (re)connects while the Mac's screen is off/locked goes to sleep too.
+            if hostScreenAsleep { send("SLEEP") }
         case "PROFILE":
             append(.rx, line)
             let f = rest.split(separator: " ", maxSplits: 1).map(String.init)
@@ -284,6 +329,10 @@ final class DeviceLink: ObservableObject {
         case "EV":
             append(.rx, line)
             handleEvent(rest)
+        case "SLEEP":
+            append(.rx, line)
+            let asleep = rest == "1"
+            if padAsleep != asleep { padAsleep = asleep }
         case "ERR":
             append(.error, line)
             if lastError != rest { lastError = rest }

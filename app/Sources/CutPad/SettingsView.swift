@@ -195,6 +195,7 @@ struct MeetingSettings: View {
 
 struct PadSettings: View {
     @EnvironmentObject var store: ProfileStore
+    @EnvironmentObject var link: DeviceLink
 
     static let fastSpinRange: ClosedRange<Double> = 10...120
     static let tapRange: ClosedRange<Double> = 200...1000
@@ -226,6 +227,7 @@ struct PadSettings: View {
             } footer: {
                 Footnote("A knob press shorter than this is a tap. Holding it longer (and turning) picks a profile instead.")
             }
+            ScreenSettingsSection(settings: $store.doc.settings, link: link)
             Section {
                 SetupProfilePicker(title: "For apps without their own profile", selection: $store.doc.settings.fallbackProfile)
             } footer: {
@@ -244,6 +246,73 @@ struct PadSettings: View {
     private func intBinding(_ b: Binding<Int>, _ r: ClosedRange<Double>, step: Double) -> Binding<Double> {
         Binding(get: { min(max(Double(b.wrappedValue), r.lowerBound), r.upperBound) },
                 set: { let v = Int(($0 / step).rounded() * step); if v != b.wrappedValue { b.wrappedValue = v } })
+    }
+}
+
+/// Screen care: boot animation, dim / sleep / off timers, screensaver, light while asleep.
+private struct ScreenSettingsSection: View {
+    @Binding var settings: Settings
+    @ObservedObject var link: DeviceLink
+
+    static let dimChoices = [0, 15, 30, 60, 120, 300, 600, 1800, 3600]
+    static let sleepChoices = [0, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200]
+    static let offChoices = [0, 300, 600, 1800, 3600, 7200, 14400, 28800, 86400]
+    static let saverNames = ["snake": "Snake", "bounce": "Bounce", "stars": "Stars", "off": "Off (blank screen)"]
+
+    var body: some View {
+        Section {
+            HStack {
+                Toggle("Boot animation", isOn: $settings.bootAnimation)
+                Button("Play") { link.previewBootAnimation() }
+                    .disabled(!link.connected)
+                    .help("Plays the boot animation on the pad now")
+            }
+            SetupDurationPicker(title: "Dim after", seconds: $settings.screenDimSec, choices: Self.dimChoices)
+            SetupDurationPicker(title: "Sleep after", seconds: $settings.screenSleepSec, choices: Self.sleepChoices)
+            HStack {
+                Picker("Screensaver", selection: $settings.screenSaver) {
+                    ForEach(Settings.screenSavers, id: \.self) { Text(Self.saverNames[$0] ?? $0).tag($0) }
+                    if !Settings.screenSavers.contains(settings.screenSaver) {
+                        Text("Unknown “\(settings.screenSaver)”").tag(settings.screenSaver)
+                    }
+                }
+                .disabled(settings.screenSleepSec == 0)
+                Button("Preview") { link.previewSaver(settings.screenSaver) }
+                    .disabled(!link.connected || settings.screenSaver == "off" || !Settings.screenSavers.contains(settings.screenSaver))
+                    .help("Shows the screensaver on the pad for 10 seconds (press any key to stop)")
+            }
+            SetupDurationPicker(title: "Turn off after", seconds: $settings.screenOffSec, choices: Self.offChoices)
+                .disabled(settings.screenSleepSec == 0 || settings.screenSaver == "off")
+            Toggle("Light off while asleep", isOn: $settings.ledSleep)
+            if link.connected {
+                LabeledContent("Pad screen", value: link.padAsleep ? "Asleep" : "On")
+            }
+        } header: {
+            Text("Screen")
+        } footer: {
+            Footnote("OLED screens wear in (burn in) where the same thing stays lit for a long time. When the pad is idle it dims, then shows a moving screensaver, then turns the screen off. A key press or knob turn wakes it; that press does nothing else. The pad also sleeps while your Mac's display is off or locked. Times count from the last thing you did on the pad.")
+        }
+    }
+}
+
+/// Picker of idle times ("Never" for 0); keeps a value set elsewhere (e.g. the CLI) selectable.
+struct SetupDurationPicker: View {
+    let title: String
+    @Binding var seconds: Int
+    let choices: [Int]
+
+    var body: some View {
+        Picker(title, selection: $seconds) {
+            ForEach(choices, id: \.self) { Text(Self.text($0)).tag($0) }
+            if !choices.contains(seconds) { Text(Self.text(seconds)).tag(seconds) }
+        }
+    }
+
+    static func text(_ s: Int) -> String {
+        if s <= 0 { return "Never" }
+        if s % 3600 == 0 { return s == 3600 ? "1 hour" : "\(s / 3600) hours" }
+        if s % 60 == 0 { return s == 60 ? "1 minute" : "\(s / 60) minutes" }
+        return "\(s) seconds"
     }
 }
 
@@ -290,7 +359,8 @@ struct DeviceSettings: View {
                 LabeledContent("Status") {
                     HStack(spacing: 6) {
                         Circle().fill(link.connected ? Color.green : (link.portOpen ? .yellow : .gray)).frame(width: 8, height: 8)
-                        Text(link.connected ? "Connected" : (link.portOpen ? "Port open, not answering" : "Not connected"))
+                        Text(link.connected ? (link.padAsleep ? "Connected, pad screen asleep" : "Connected")
+                                            : (link.portOpen ? "Port open, not answering" : "Not connected"))
                     }
                 }
                 LabeledContent("Firmware", value: link.firmwareVersion ?? "—")

@@ -110,6 +110,20 @@ enum Validator {
             out.append(Issue(severity: .warning, message: "Settings: meeting URL \(host) → unknown profile “\(pid)”"))
         }
         if !(0...1).contains(s.brightness) { out.append(Issue(severity: .error, message: "Settings: brightness must be 0…1")) }
+        func settingErr(_ m: String) { out.append(Issue(severity: .error, message: "Settings: " + m)) }
+        if !Settings.screenDimRange.contains(s.screenDimSec) { settingErr("screenDimSec must be 0…3600 seconds") }
+        if !Settings.screenSleepRange.contains(s.screenSleepSec) { settingErr("screenSleepSec must be 0…7200 seconds") }
+        if !Settings.screenOffRange.contains(s.screenOffSec) { settingErr("screenOffSec must be 0…86400 seconds") }
+        if !Settings.screenSavers.contains(s.screenSaver) {
+            settingErr("screenSaver “\(s.screenSaver)” must be one of \(Settings.screenSavers.joined(separator: ", "))")
+        }
+        // Timers run independently on the pad, so an out-of-order pair just means one step is skipped.
+        if s.screenDimSec > 0, s.screenSleepSec > 0, s.screenDimSec > s.screenSleepSec {
+            out.append(Issue(severity: .warning, message: "Settings: screen dims after it sleeps (dim \(s.screenDimSec) s > sleep \(s.screenSleepSec) s)"))
+        }
+        if s.screenSleepSec > 0, s.screenOffSec > 0, s.screenSleepSec > s.screenOffSec {
+            out.append(Issue(severity: .warning, message: "Settings: screen turns off before the screensaver starts (sleep \(s.screenSleepSec) s > off \(s.screenOffSec) s)"))
+        }
         return out
     }
 }

@@ -11,7 +11,13 @@
    "zoom.us": "zoom-web",
    "app.zoom.us": "zoom-web"
   },
-  "meetingDefault": "meet"
+  "meetingDefault": "meet",
+  "bootAnimation": true,
+  "screenDimSec": 30,
+  "screenSleepSec": 120,
+  "screenSaver": "snake",
+  "screenOffSec": 1800,
+  "ledSleep": true
  },
  "profiles": [
   {

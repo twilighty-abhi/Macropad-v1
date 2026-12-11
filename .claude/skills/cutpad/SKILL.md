@@ -18,6 +18,7 @@ If `cutpad` isn't on PATH, use `cli/.build/debug/cutpad` (build with `cd cli && 
    - `cutpad key set <profile> <1-6> --shortcut "cmd+shift+4" | --open-app <App> | --open-url <url> | --media play_pause | --text "…" | --preset <id> [--label L] [--toast T]`
    - `cutpad knob set <profile> --preset knob.volume` or `--left SPEC --right SPEC --press SPEC --label L`
    - New profile: `cutpad profile create <NAME> [--app <App>] [--template template.generic-app]`
+   - Global settings, e.g. the screen: `cutpad settings set screenSleepSec=300 screenSaver=stars` (`cutpad settings --help` lists every key: screenDimSec, screenSleepSec, screenOffSec, screenSaver snake|bounce|stars|off, bootAnimation, ledSleep, …)
 4. `cutpad validate` must show no errors. Then tell the user what changed and that `cutpad undo` reverts it.
 
 Find things instead of guessing: `cutpad presets <words>` (library actions, knob presets, templates) and
