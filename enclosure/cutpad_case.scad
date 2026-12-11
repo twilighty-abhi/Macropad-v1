@@ -131,11 +131,16 @@ module top_part() {
             translate([0, 0, top_t - 1]) linear_extrude(1) rrect(plate_w - 2, plate_d - 2, corner_r - 1);
         } else hull() {
             linear_extrude(top_t - edge_r) rrect(plate_w, plate_d, corner_r);
-            for (a = [0 : 15 : 90]) {
+            // quarter round up to 45 degrees, then a 45 degree chamfer to the top face, so the
+            // faceplate prints face-down without the edge drooping (no overhang over 45 degrees)
+            for (a = [0 : 9 : 45]) {
                 inset = edge_r * (1 - cos(a));
                 translate([0, 0, top_t - edge_r + edge_r * sin(a) - 0.01]) linear_extrude(0.01)
                     rrect(plate_w - 2 * inset, plate_d - 2 * inset, max(0.5, corner_r - inset));
             }
+            top_inset = edge_r * (1 - cos(45)) + edge_r * (1 - sin(45));
+            translate([0, 0, top_t - 0.01]) linear_extrude(0.01)
+                rrect(plate_w - 2 * top_inset, plate_d - 2 * top_inset, max(0.5, corner_r - top_inset));
         }
         if (divider) {
             dy = sw_center_y + key_well_d / 2 + 3;
@@ -327,6 +332,13 @@ module jog(d = knob_d, h = knob_h, dish = 1.2, dimple_r = 5.5, ring = true) {
     }
 }
 
+// Knob in its print orientation: jog knobs upright (their dished top would need supports
+// upside down), the others top-down so the top comes out smooth.
+module knob_print() {
+    if (len(knob_style) >= 3 && knob_style[0] == "j" && knob_style[1] == "o" && knob_style[2] == "g") knob();
+    else translate([0, 0, knob_h]) rotate([180, 0, 0]) knob();
+}
+
 // All knob styles side by side, for renders
 module knob_lineup(styles = lineup) {
     for (i = [0 : 5]) translate([(i % 3) * 45, -floor(i / 3) * 52, 0]) {
@@ -378,10 +390,10 @@ else if (part == "top") translate([0, 0, top_t]) rotate([180, 0, 0]) top_part();
 else if (part == "parts") {   // all printable parts laid out
     translate([-60, 0, top_t]) rotate([180, 0, 0]) top_part();
     translate([60, -depth_world / 2, 0]) bottom_part();
-    translate([0, 75, knob_h]) rotate([180, 0, 0]) knob();
+    translate([0, 75, 0]) knob_print();
 }
 else if (part == "bottom") bottom_part();
-else if (part == "knob") translate([0, 0, knob_h]) rotate([180, 0, 0]) knob();
+else if (part == "knob") knob_print();
 else if (part == "exploded") {
     color(shell_color) bottom_part();
     color(top_color) translate([0, 0, 35]) on_plate() top_part();
