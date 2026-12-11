@@ -788,8 +788,83 @@ class Fireworks:
                 prev[i] = n
 
 
+# Set by code.py after boot: (firmware version, profile count, [key presses, knob clicks]).
+ctx = None
+
+
+def _uptime(sec):
+    sec = int(sec)
+    d, h, m = sec // 86400, sec // 3600 % 24, sec // 60 % 60
+    if d:
+        return "%dd %02dh %02dm" % (d, h, m)
+    return "%dh %02dm %02ds" % (h, m, sec % 60)
+
+
+class About:
+    """Who made it plus nerdy facts about the pad, 4 lines at a time. Every page
+    shifts the whole screen a few pixels so no pixel stays lit (burn-in)."""
+    period = 3.5
+
+    def __init__(self):
+        self.group = displayio.Group()
+        self.lines = []
+        title = label.Label(FONT, text="MADE BY ABHIRAM", color=0xFFFFFF,
+                            anchor_point=(0.5, 0.0), anchored_position=(62, 0))
+        self.group.append(title)
+        self.title = title
+        if vectorio is not None:
+            self.group.append(vectorio.Rectangle(pixel_shader=palette2(), width=120, height=1,
+                                                 x=2, y=11, color_index=1))
+        for i in range(4):
+            lb = label.Label(FONT, text="", color=0xFFFFFF,
+                             anchor_point=(0.0, 0.0), anchored_position=(2, 15 + i * 12))
+            self.lines.append(lb)
+            self.group.append(lb)
+        self.page = -1
+
+    def facts(self):
+        import gc
+        import os
+        import microcontroller
+        fw, nprof, stats = ctx if ctx else ("?", 0, (0, 0))
+        cpu = microcontroller.cpu
+        try:
+            temp = "%.1f C" % cpu.temperature
+        except Exception:
+            temp = "?"
+        try:
+            cp = os.uname().release.split("-")[0]
+        except Exception:
+            cp = "?"
+        try:
+            mhz = cpu.frequency // 1000000
+        except Exception:
+            mhz = 125
+        gc.collect()
+        return (
+            "CUTPAD FW " + fw, "CIRCUITPYTHON " + cp,
+            "RP2040 2x CORTEX-M0+", "CLOCK %d MHZ" % mhz,
+            "CPU TEMP " + temp, "UP " + _uptime(time.monotonic()),
+            "FREE RAM %d KB" % (gc.mem_free() // 1024), "SRAM 264K FLASH 2M",
+            "KEY PRESSES %d" % stats[0], "KNOB CLICKS %d" % stats[1],
+            "PROFILES %d" % nprof, "6 MX KEYS + EC11",
+            "OLED SSD1306 I2C 3C", "128x64 MONOCHROME",
+            "USB HID + 2x CDC", "HANDWIRED, PEBBLE",
+        )
+
+    def step(self):
+        f = self.facts()
+        pages = len(f) // 4
+        self.page = (self.page + 1) % pages
+        for i in range(4):
+            self.lines[i].text = f[self.page * 4 + i]
+        self.group.x = random.randrange(0, 5)
+        self.group.y = random.randrange(0, 3)
+
+
 SAVER_CLASSES = {"snake": Snake, "bounce": Bounce, "stars": Stars, "life": Life,
-                 "matrix": Matrix, "pong": Pong, "lines": Lines, "fireworks": Fireworks}
+                 "matrix": Matrix, "pong": Pong, "lines": Lines, "fireworks": Fireworks,
+                 "about": About}
 
 
 def boot_animation(display, version):

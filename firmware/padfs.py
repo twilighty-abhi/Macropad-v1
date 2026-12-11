@@ -9,6 +9,7 @@
 #
 # Precompiled to padfs.mpy (build_mpy.sh), like the other modules.
 
+import gc
 import os
 import binascii
 import storage
@@ -190,3 +191,22 @@ def host(cmd, arg, now, serial, send):
     if reply:
         return 2
     return 1 if cmd == "PUT" else 0
+
+
+def print_mem():
+    gc.collect()
+    free, alloc = gc.mem_free(), gc.mem_alloc()
+    # The CircuitPython heap grows on demand, so also probe what can be allocated.
+    blocks = []
+    total = 0
+    size = 65536
+    while size >= 256:
+        try:
+            blocks.append(bytearray(size))
+            total += size
+        except MemoryError:
+            size //= 2
+    largest = len(blocks[0]) if blocks else 0
+    blocks = None
+    gc.collect()
+    print("MEM free %d alloc %d allocatable %d largest %d" % (free, alloc, total, largest))

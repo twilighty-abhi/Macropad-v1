@@ -7,7 +7,7 @@ CircuitPython 10.2.1 firmware for the Seeed XIAO RP2040 pad. The binding contrac
 
 | File | Goes to | What |
 |---|---|---|
-| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.7.0"`) |
+| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.8.0"`) |
 | `screensaver.mpy` | `CIRCUITPY/lib/` | Screensavers and boot animation, precompiled from `screensaver.py` |
 | `profile_loader.mpy` | `CIRCUITPY/lib/` | profiles.json streaming loader, precompiled from `profile_loader.py`; freed after boot |
 | `padfs.mpy` | `CIRCUITPY/lib/` | profiles.json over the data port (`PUT`/`GET`) and `DRIVE`, precompiled from `padfs.py` |

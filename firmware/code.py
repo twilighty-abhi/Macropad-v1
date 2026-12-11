@@ -41,7 +41,7 @@ from adafruit_hid.keycode import Keycode
 from adafruit_hid.consumer_control import ConsumerControl
 from adafruit_hid.consumer_control_code import ConsumerControlCode
 
-FW_VERSION = "2.7.0"
+FW_VERSION = "2.8.0"
 DEBUG = False            # True enables the SIM test command
 PROFILES_PATH = "/profiles.json"
 
@@ -50,12 +50,12 @@ ERROR_TOAST_TIME = 3.0
 HOST_TIMEOUT = 6.0
 CONFIRM_TIME = 1.0
 SCRUB_SHOW_AFTER = 0.25
-LOAD_RESERVE = 40960     # bytes held back while loading profiles (display + runtime)
+LOAD_RESERVE = 32768     # bytes held back while loading profiles (display + runtime)
 CONTRAST = 1.0           # OLED contrast when awake (display.brightness)
 CONTRAST_DIM = 0.05      # dimmed and while the screensaver runs
 WAKE_GRACE = 0.15        # knob steps this soon after a wake are dropped (the wake turn itself); not extended
 SAVERS = ("snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks",
-          "cycle", "off")
+          "about", "cycle", "off")
 CYCLE = ("snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks")
 CYCLE_SEC = 300          # "cycle": next saver every 5 min while asleep
 CYCLE_PREVIEW_SEC = 4    # ... and every 4 s in a SAVER cycle preview
@@ -152,6 +152,8 @@ dim_sec = 30           # screenDimSec, 0 = never
 sleep_sec = 120        # screenSleepSec, 0 = never
 off_sec = 1800         # screenOffSec, 0 = never
 saver_name = "snake"   # screenSaver, one of SAVERS
+mac_saver = "about"    # macSleepScreen: shown when the Mac sleeps or locks (host SLEEP)
+stats = [0, 0]         # key presses, knob clicks since boot (the about screen)
 led_sleep = True       # ledSleep
 picker_all = False     # pickerMode "all": the knob picker lists every profile
 
@@ -165,7 +167,7 @@ def int_setting(st, key, default, hi):
 
 def apply_settings(st):
     global brightness, fast_spin, knob_tap_max, fallback_id, double_tap
-    global boot_anim, dim_sec, sleep_sec, off_sec, saver_name, led_sleep, picker_all
+    global boot_anim, dim_sec, sleep_sec, off_sec, saver_name, led_sleep, picker_all, mac_saver
     if not isinstance(st, dict):
         return
     v = st.get("brightness")
@@ -195,6 +197,9 @@ def apply_settings(st):
     v = st.get("screenSaver")
     if v in SAVERS:
         saver_name = v
+    v = st.get("macSleepScreen")
+    if v in SAVERS:
+        mac_saver = v
     dim_sec = int_setting(st, "screenDimSec", dim_sec, 3600)
     sleep_sec = int_setting(st, "screenSleepSec", sleep_sec, 7200)
     off_sec = int_setting(st, "screenOffSec", off_sec, 86400)
@@ -244,6 +249,8 @@ try:
 except Exception as e:   # missing, wrong .mpy version (ValueError), no RAM
     ss = None
     print("lib/screensaver.mpy: %r: no savers, no boot animation" % e)
+else:
+    ss.ctx = (FW_VERSION, len(PROFILES), stats)
 gc.collect()
 # Profile transfer over the data port (lib/padfs.mpy), also after the loader is gone.
 import padfs
@@ -660,9 +667,9 @@ def on_host_line(line, now):
                 if i != cur:
                     poke(now)
                 set_profile(i)
-    elif cmd == "SLEEP":
-        if scr < S_SAVER or preview_end:
-            go_sleep(now)
+    elif cmd == "SLEEP":          # the Mac slept or locked: its own screen (macSleepScreen)
+        if scr < S_SAVER or preview_end or (scr == S_SAVER and saver_now != mac_saver):
+            go_sleep(now, mac_saver)
     elif cmd == "WAKE":
         wake(now)
     elif cmd == "SAVER":
@@ -729,26 +736,7 @@ def on_host_line(line, now):
                 supervisor.reload()
             microcontroller.reset()
     elif cmd == "MEM":   # debug aid: prints to the console only
-        print_mem()
-
-
-def print_mem():
-    gc.collect()
-    free, alloc = gc.mem_free(), gc.mem_alloc()
-    # The CircuitPython heap grows on demand, so also probe what can be allocated.
-    blocks = []
-    total = 0
-    size = 65536
-    while size >= 256:
-        try:
-            blocks.append(bytearray(size))
-            total += size
-        except MemoryError:
-            size //= 2
-    largest = len(blocks[0]) if blocks else 0
-    blocks = None
-    gc.collect()
-    print("MEM free %d alloc %d allocatable %d largest %d" % (free, alloc, total, largest))
+        padfs.print_mem()
 
 
 def poll_host(now):
@@ -885,6 +873,7 @@ S_OFF = const(3)
 scr = S_AWAKE
 saver = None              # running saver (from the screensaver module), or None
 saver_next = 0.0
+saver_now = ""            # the name go_sleep started ("cycle" included)
 cycle_i = -1              # "cycle": index into CYCLE of the running saver
 cycle_sec = 0             # > 0 while cycling: seconds per saver
 cycle_at = 0.0            # when to switch to the next saver
@@ -953,7 +942,7 @@ def drop_saver():
 def go_sleep(now, name=None, preview=0):
     """Start the screensaver `name` (default: the configured one). preview =
     seconds for a SAVER preview (not reported as sleep, LED stays on)."""
-    global saver, scr, saver_next, preview_end, slept, cycle_i, cycle_sec, cycle_at
+    global saver, scr, saver_next, preview_end, slept, cycle_i, cycle_sec, cycle_at, saver_now
     drop_saver()
     if preview:
         preview_end = now + preview
@@ -965,6 +954,7 @@ def go_sleep(now, name=None, preview=0):
             slept = True
             send("SLEEP 1")
     name = name or saver_name
+    saver_now = name
     if name == "cycle":
         cycle_i = (cycle_i + 1) % len(CYCLE)
         name = CYCLE[cycle_i]
@@ -1106,6 +1096,7 @@ def on_switch(k, pressed, now):
         send("EV KNOB DOWN" if pressed else "EV KNOB UP")
     else:
         send("EV KEY %d %s" % (k, "DOWN" if pressed else "UP"))
+        stats[0] += pressed
     if pressed and pending:
         if pending[0] == k and now < pending_until:
             spec = pending[1]
@@ -1163,6 +1154,7 @@ def on_switch(k, pressed, now):
 def on_turn(steps, now):
     global knob_turned, preview_i, last_step_at, quiet_turn, pick, pick_at
     send("EV KNOB %s%d" % ("+" if steps > 0 else "", steps))
+    stats[1] += abs(steps)
     flush_tap()                  # a waiting single tap goes first
     fast = (now - last_step_at) < fast_spin
     last_step_at = now
