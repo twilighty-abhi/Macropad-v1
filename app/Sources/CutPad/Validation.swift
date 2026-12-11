@@ -31,7 +31,12 @@ enum Validator {
     static func validate(_ doc: ProfilesDoc) -> [Issue] {
         var out: [Issue] = []
         let ids = Set(doc.profiles.map(\.id))
+        // Disabled profiles stay on the Mac only (not on the pad): references to them dangle there.
+        let disabled = Set(doc.profiles.filter { !$0.enabled }.map(\.id)).subtracting(doc.profiles.filter(\.enabled).map(\.id))
         if doc.profiles.isEmpty { out.append(Issue(severity: .error, message: "There must be at least one profile.")) }
+        else if doc.enabledCount == 0 {
+            out.append(Issue(severity: .error, message: "Turn on at least one profile: the pad gets only profiles that are on."))
+        }
 
         var seen: [String: Int] = [:]
         for p in doc.profiles { seen[p.id, default: 0] += 1 }
@@ -53,6 +58,11 @@ enum Validator {
             if hexColor(p.color) == nil { err("\(tag): colour “\(p.color)” is not #RRGGBB") }
             if p.keys.count != 6 { err("\(tag): must have exactly 6 keys (has \(p.keys.count))") }
             if p.knob.label.count > Limits.knobLabel { err("\(tag): knob label is longer than \(Limits.knobLabel) chars", .knob) }
+            if !Profile.pickerModes.contains(p.picker) {
+                err("\(tag): knob picker “\(p.picker)” must be one of \(Profile.pickerModes.joined(separator: ", "))")
+            } else if p.enabled, p.picker == "app", p.apps.isEmpty {
+                warn("\(tag): knob picker is “only in its apps” but it has no apps, so the picker never lists it")
+            }
 
             func checkAction(_ a: Action?, _ where_: String, _ slot: Slot?) {
                 guard let a else { return }
@@ -68,6 +78,9 @@ enum Validator {
                     if t.unicodeScalars.contains(where: { !$0.isASCII }) { warn("\(tag) \(where_): text has non-ASCII characters (device types US ASCII only)", slot) }
                 case .profile(let to):
                     if to != "next" && to != "prev" && !ids.contains(to) { err("\(tag) \(where_): switches to unknown profile “\(to)”", slot) }
+                    else if p.enabled, disabled.contains(to) {
+                        warn("\(tag) \(where_): switches to “\(to)”, which is disabled, so it isn't on the pad", slot)
+                    }
                 case .multi(let steps, _):
                     for (i, s) in steps.enumerated() { checkAction(s, "\(where_) step \(i + 1)", slot) }
                 case .host(let h, let arg):
@@ -111,9 +124,21 @@ enum Validator {
 
         let s = doc.settings
         if !ids.contains(s.fallbackProfile) { out.append(Issue(severity: .error, message: "Settings: fallback profile “\(s.fallbackProfile)” doesn't exist")) }
+        else if disabled.contains(s.fallbackProfile) {
+            out.append(Issue(severity: .error, message: "Settings: fallback profile “\(s.fallbackProfile)” is disabled, so it isn't on the pad; turn it on or pick another"))
+        }
         if !ids.contains(s.meetingDefault) { out.append(Issue(severity: .warning, message: "Settings: default meeting profile “\(s.meetingDefault)” doesn't exist")) }
-        for (host, pid) in s.meetingUrls.sorted(by: { $0.key < $1.key }) where !ids.contains(pid) {
-            out.append(Issue(severity: .warning, message: "Settings: meeting URL \(host) → unknown profile “\(pid)”"))
+        else if disabled.contains(s.meetingDefault) {
+            out.append(Issue(severity: .warning, message: "Settings: default meeting profile “\(s.meetingDefault)” is disabled, so it isn't on the pad"))
+        }
+        for (host, pid) in s.meetingUrls.sorted(by: { $0.key < $1.key }) {
+            if !ids.contains(pid) { out.append(Issue(severity: .warning, message: "Settings: meeting URL \(host) → unknown profile “\(pid)”")) }
+            else if disabled.contains(pid) {
+                out.append(Issue(severity: .warning, message: "Settings: meeting URL \(host) → “\(pid)”, which is disabled, so it isn't on the pad"))
+            }
+        }
+        if !Settings.pickerModes.contains(s.pickerMode) {
+            out.append(Issue(severity: .error, message: "Settings: pickerMode “\(s.pickerMode)” must be one of \(Settings.pickerModes.joined(separator: ", "))"))
         }
         if !(0...1).contains(s.brightness) { out.append(Issue(severity: .error, message: "Settings: brightness must be 0…1")) }
         func settingErr(_ m: String) { out.append(Issue(severity: .error, message: "Settings: " + m)) }

@@ -20,7 +20,7 @@ struct SetupProfilePicker: View {
     var body: some View {
         let p = Picker(title, selection: $selection) {
             ForEach(store.doc.profiles) { p in
-                Label { Text(p.name) } icon: { Image(nsImage: SetupSwatch.image(p.color)) }.tag(p.id)
+                Label { Text(p.enabled ? p.name : "\(p.name) (off, not on pad)") } icon: { Image(nsImage: SetupSwatch.image(p.color)) }.tag(p.id)
             }
             if !selection.isEmpty, store.profile(id: selection) == nil {
                 Text("Missing profile “\(selection)”").tag(selection)
@@ -238,6 +238,17 @@ struct PadSettings: View {
                           lowLabel: "Fast", highLabel: "Relaxed")
             } footer: {
                 Footnote("How long after you let go a second click still counts as a double click. Only keys (and the knob) that have a double-click action wait this long before a single click fires; all other keys stay instant. 300 ms suits most people.")
+            }
+            Section {
+                Picker("Knob profile picker", selection: $store.doc.settings.pickerMode) {
+                    Text("Smart (current app's profiles + manual ones)").tag("smart")
+                    Text("All profiles").tag("all")
+                    if !Settings.pickerModes.contains(store.doc.settings.pickerMode) {
+                        Text("Unknown “\(store.doc.settings.pickerMode)”").tag(store.doc.settings.pickerMode)
+                    }
+                }
+            } footer: {
+                Footnote("Hold the knob and turn to pick a profile. Smart lists the profiles for the app in front plus the ones you pick by hand (no apps); each profile's Knob picker setting can change that. All lists every profile on the pad. Without CutPad running on the Mac, the pad lists all of them.")
             }
             Section {
                 SetupProfilePicker(store: store, title: "For apps without their own profile", selection: $store.doc.settings.fallbackProfile)

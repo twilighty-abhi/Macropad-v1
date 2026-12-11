@@ -326,7 +326,7 @@ struct DevicePane: View {
                         .help("Restarts the pad's code (RELOAD)")
                     Spacer()
                     Menu("Switch Profile") {
-                        ForEach(store.doc.profiles) { p in Button(p.name) { link.selectProfile(p.id) } }
+                        ForEach(store.doc.profiles.filter(\.enabled)) { p in Button(p.name) { link.selectProfile(p.id) } }
                     }
                     .fixedSize()
                     .disabled(!link.connected)

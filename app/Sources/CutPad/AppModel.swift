@@ -373,6 +373,8 @@ final class AppModel: ObservableObject {
         // MeetingMonitor leaves meetingProfileId nil when only the mic is busy and no
         // meeting tab/app was identified, so pin only on a positive identification.
         guard s.autoMeeting, meeting.inMeeting, let id = meeting.meetingProfileId else { return nil }
+        // A disabled profile isn't on the pad, so there is nothing to pin.
+        if store.profile(id: id)?.enabled == false { return nil }
         return id
     }
 
@@ -574,14 +576,40 @@ final class AppModel: ObservableObject {
 
     // MARK: Device → app profiles (§7)
 
+    /// Hash of the pad copy (enabled profiles only), i.e. of what a pad would hold for `doc`.
     static func hash(_ doc: ProfilesDoc) -> String? {
-        guard let d = try? ProfileCoding.compact(doc) else { return nil }
+        guard let d = try? ProfileCoding.compact(doc.padDoc) else { return nil }
         return SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
     }
 
     static func sameContent(_ a: ProfilesDoc, _ b: ProfilesDoc) -> Bool {
         guard let x = try? ProfileCoding.compact(a), let y = try? ProfileCoding.compact(b) else { return false }
         return x == y
+    }
+
+    /// The pads' view of two docs is the same: settings + enabled profiles in order.
+    static func samePadContent(_ a: ProfilesDoc, _ b: ProfilesDoc) -> Bool { sameContent(a.padDoc, b.padDoc) }
+
+    /// "Import from Pad" without losing the Mac's disabled profiles: the pad's settings and
+    /// profiles (all enabled; a stray disabled one in the pad file is dropped, as the firmware
+    /// ignores it) replace the enabled ones here. Each disabled local profile is kept, after the
+    /// profile it followed here when that one survives (else at the front), unless the pad has
+    /// a profile with the same id, which wins.
+    static func mergeDeviceImport(local: ProfilesDoc, device: ProfilesDoc) -> ProfilesDoc {
+        var out = device.padDoc
+        var ids = Set(out.profiles.map(\.id))
+        var anchor: String? = nil          // id of the last local profile that is in `out`
+        for p in local.profiles {
+            if !p.enabled, !ids.contains(p.id) {
+                let at = anchor.flatMap { a in out.profiles.firstIndex { $0.id == a }.map { $0 + 1 } } ?? 0
+                out.profiles.insert(p, at: at)
+                ids.insert(p.id)
+                anchor = p.id
+            } else if ids.contains(p.id) {
+                anchor = p.id
+            }
+        }
+        return out
     }
 
     /// Records the bundled default's hash, so a device that still holds an OLDER app default
@@ -609,7 +637,7 @@ final class AppModel: ObservableObject {
             deviceProfiles = .unreadable("Device profiles.json can't be read: \(e.localizedDescription)")
             link.append(.error, "Device profiles.json can't be read: \(e.localizedDescription)")
         case .success(let dev):
-            if Self.sameContent(dev, store.doc) { deviceProfiles = .same; return }
+            if Self.samePadContent(dev, store.doc) { deviceProfiles = .same; return }
             let olderAppDefault = Self.hash(dev).map { (defaults.stringArray(forKey: Self.seenDefaultsKey) ?? []).contains($0) } ?? false
             if localIsDefault && !olderAppDefault && !Validator.validate(dev).contains(where: { $0.severity == .error }) {
                 importDeviceProfiles(dev, backup: false)
@@ -622,10 +650,11 @@ final class AppModel: ObservableObject {
         sync.refresh(doc: store.doc)
     }
 
-    /// Replaces the local profiles with the device copy (backup of the old file next to it).
+    /// Replaces the local enabled profiles and settings with the device copy, keeping the Mac's
+    /// disabled profiles (see `mergeDeviceImport`; backup of the old file next to it).
     func importDeviceProfiles(_ dev: ProfilesDoc? = nil, backup: Bool = true) {
-        let doc: ProfilesDoc
-        if let dev { doc = dev } else if case .differs(let d) = deviceProfiles { doc = d } else { return }
+        let device: ProfilesDoc
+        if let dev { device = dev } else if case .differs(let d) = deviceProfiles { device = d } else { return }
         if backup, FileManager.default.fileExists(atPath: store.fileURL.path) {
             let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss"
             let b = store.fileURL.deletingLastPathComponent()
@@ -640,7 +669,7 @@ final class AppModel: ObservableObject {
                 return
             }
         }
-        store.doc = doc
+        store.doc = Self.mergeDeviceImport(local: store.doc, device: device)
         store.saveNow()
         deviceProfiles = .same
         sync.refresh(doc: store.doc)

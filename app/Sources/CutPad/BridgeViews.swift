@@ -86,7 +86,8 @@ struct DeviceProfilesRows: View {
             VStack(alignment: .leading, spacing: 6) {
                 Label("The pad has different profiles", systemImage: "arrow.left.arrow.right.circle.fill")
                     .foregroundStyle(.orange)
-                Text("The pad has \(dev.profiles.count) profiles (\(dev.profiles.map(\.name).prefix(8).joined(separator: ", "))), probably changed on another Mac. “Import from Pad” replaces the ones on this Mac (a backup is kept next to profiles.json); “Send to Pad” replaces the pad's.")
+                let onPad = dev.padDoc.profiles
+                Text("The pad has \(onPad.count) profiles (\(onPad.map(\.name).prefix(8).joined(separator: ", "))), probably changed on another Mac. “Import from Pad” replaces the ones that are on here (profiles turned off on this Mac are kept; a backup is kept next to profiles.json); “Send to Pad” replaces the pad's.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Import from Pad") { model.importDeviceProfiles() }

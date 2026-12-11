@@ -65,7 +65,10 @@ struct ProfileEditor: View {
 
     @ViewBuilder private func statusLine(_ p: Profile, live: Bool, issues: [Issue]) -> some View {
         HStack(spacing: 12) {
-            if live {
+            if !p.enabled {
+                Label("Off – not on pad", systemImage: "circle.slash").foregroundStyle(.secondary)
+                Button("Turn On") { editor.edit(p.uid, "Turn On Profile") { $0.enabled = true } }.controlSize(.small)
+            } else if live {
                 Label("Showing on the pad", systemImage: "dot.radiowaves.left.and.right").foregroundStyle(.green)
             } else if link.connected {
                 Label("Pad is on \(link.currentProfileName ?? "another profile")", systemImage: "dial.medium")
@@ -128,6 +131,21 @@ struct ProfileSettings: View {
                     }
                 }
             }
+            Section {
+                Toggle("Send to pad", isOn: Binding(get: { profile.enabled }, set: { on in
+                    editor.edit(profile.uid, on ? "Turn On Profile" : "Turn Off Profile") { $0.enabled = on }
+                }))
+                Picker("Knob picker", selection: bind("picker", \.picker, "Change Knob Picker")) {
+                    Text("Automatic").tag("auto")
+                    Text("Always").tag("always")
+                    Text("Only in its apps").tag("app")
+                    Text("Never").tag("never")
+                }
+            } header: {
+                Text("On the Pad")
+            } footer: {
+                Text(pickerFooter).font(.caption).foregroundStyle(.secondary)
+            }
             AppsSection(apps: bind("apps", \.apps, "Change Apps"))
             Section {
                 Toggle("Run an action when picked by hand", isOn: Binding(
@@ -144,6 +162,23 @@ struct ProfileSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var pickerFooter: String {
+        let onOff = profile.enabled
+            ? "Off keeps the profile on this Mac only; the pad gets just the profiles that are on."
+            : "Off: kept on this Mac only, not sent to the pad. Turn it on to use it on the pad."
+        let rule: String
+        switch profile.picker {
+        case "always": rule = "The knob picker (hold the knob and turn) always lists it."
+        case "app": rule = "The knob picker lists it only while one of its apps is in front."
+        case "never": rule = "The knob picker never lists it; apps, meetings and profile actions can still switch to it."
+        default:
+            rule = "Automatic: " + (profile.apps.isEmpty
+                ? "no apps, so the knob picker always lists it."
+                : "the knob picker lists it only while one of its apps is in front.")
+        }
+        return onOff + " " + rule + " With Pad settings › Knob profile picker set to All profiles, every profile on the pad is listed."
     }
 }
 

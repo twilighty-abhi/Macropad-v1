@@ -135,21 +135,29 @@ final class ControlMethods {
 
     func profilesList() -> [[String: Any]] {
         // onPad: the pad's drive copy has this profile with the same content; without the drive,
-        // whether every local edit has been synced.
+        // whether every local edit has been synced. A disabled profile is never on the pad.
+        // enabled / picker are always given (the profile JSON omits them when default).
         var device: ProfilesDoc?
-        if case .success(let d)? = model.sync.readDeviceDoc() { device = d }
+        if case .success(let d)? = model.sync.readDeviceDoc() { device = d.padDoc }
         let allSynced = !model.pendingSync
         return store.doc.profiles.map { p in
             let onPad: Bool
-            if let device { onPad = device.profile(id: p.id).map { $0.sameContent(as: p) } ?? false }
+            if !p.enabled { onPad = false }
+            else if let device { onPad = device.profile(id: p.id).map { $0.sameContent(as: p) } ?? false }
             else { onPad = allSynced }
-            return ["id": p.id, "name": p.name, "apps": p.apps, "color": p.color, "onPad": onPad]
+            return ["id": p.id, "name": p.name, "apps": p.apps, "color": p.color, "onPad": onPad,
+                    "enabled": p.enabled, "picker": p.picker, "pickerEffective": p.effectivePicker]
         }
     }
 
     func profilesGet(_ p: Params) throws -> Any {
         let id = try p.string("id")
-        return Self.json(store.doc.profiles[try index(of: id)])
+        let prof = store.doc.profiles[try index(of: id)]
+        // The file omits enabled / picker when default; the reply always has them.
+        guard var o = Self.json(prof) as? [String: Any] else { return NSNull() }
+        o["enabled"] = prof.enabled
+        o["picker"] = prof.picker
+        return o
     }
 
     func profilesPut(_ p: Params) throws -> Any {
@@ -158,6 +166,10 @@ final class ControlMethods {
         var d = store.doc
         if let i = d.profiles.firstIndex(where: { $0.id == prof.id }) {
             prof.uid = d.profiles[i].uid
+            // Profile JSON omits enabled / picker when default; a replacement that doesn't
+            // mention them keeps the current ones (an old export doesn't turn a profile back on).
+            if raw["enabled"] == nil { prof.enabled = d.profiles[i].enabled }
+            if raw["picker"] == nil { prof.picker = d.profiles[i].picker }
             d.profiles[i] = prof
         } else {
             prof.uid = UUID()
@@ -506,6 +518,9 @@ final class ControlMethods {
                 throw ControlError(code: ControlError.badParams, message: "unknown setting “\(k)”", details: Array(cur.keys).sorted())
             }
             cur[k] = v
+        }
+        if let m = partial["pickerMode"], !((m as? String).map(Settings.pickerModes.contains) ?? false) {
+            throw Self.validationError("pickerMode must be one of \(Settings.pickerModes.joined(separator: ", "))")
         }
         let s: Settings = try Params.decode(Settings.self, cur, "settings")
         var d = store.doc

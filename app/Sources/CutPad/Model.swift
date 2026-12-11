@@ -1,7 +1,7 @@
 // profiles.json model. Mirrors spec/SPEC.md §2 exactly. Nullable fields are always
 // written as explicit `null` so a load/save round trip of the default file is lossless.
 // Exception: the optional double-click fields (key `double`/`doubleToast`, knob
-// `doublePress`) are only written when set, so files (and the pad's copy) that don't use
+// `doublePress`) and profile `enabled` (when true) / `picker` (when "auto") are only written when set, so files (and the pad's copy) that don't use
 // them stay byte-identical to before.
 import Foundation
 
@@ -179,7 +179,10 @@ struct Settings: Codable, Hashable {
     var screenSaver: String = "snake"
     var screenOffSec: Int = 1800
     var ledSleep: Bool = true
+    /// Knob hold+turn picker: "smart" (current app's profiles + manual ones) or "all".
+    var pickerMode: String = "smart"
 
+    static let pickerModes = ["smart", "all"]
     static let screenSavers = ["snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks", "cycle", "off"]
     static let screenDimRange = 0...3600
     static let screenSleepRange = 0...7200
@@ -205,6 +208,7 @@ struct Settings: Codable, Hashable {
         screenSaver = try c.decodeIfPresent(String.self, forKey: .screenSaver) ?? d.screenSaver
         screenOffSec = try c.decodeIfPresent(Int.self, forKey: .screenOffSec) ?? d.screenOffSec
         ledSleep = try c.decodeIfPresent(Bool.self, forKey: .ledSleep) ?? d.ledSleep
+        pickerMode = try c.decodeIfPresent(String.self, forKey: .pickerMode) ?? d.pickerMode
     }
 }
 
@@ -332,8 +336,14 @@ struct Profile: Codable, Hashable, Identifiable {
     var onEnter: Action? = nil
     var knob = Knob()
     var keys: [Key] = Array(repeating: Key(), count: 6)
+    /// false = kept on the Mac but not sent to the pad. Only written when false.
+    var enabled: Bool = true
+    /// When the profile is listed in the knob picker (`Profile.pickerModes`). Only written when not "auto".
+    var picker: String = "auto"
 
-    private enum CodingKeys: String, CodingKey { case id, name, apps, color, onEnter, knob, keys }
+    static let pickerModes = ["auto", "always", "app", "never"]
+
+    private enum CodingKeys: String, CodingKey { case id, name, apps, color, onEnter, knob, keys, enabled, picker }
 
     init(id: String, name: String) { self.id = id; self.name = name }
 
@@ -346,6 +356,8 @@ struct Profile: Codable, Hashable, Identifiable {
         onEnter = try c.decodeIfPresent(Action.self, forKey: .onEnter)
         knob = try c.decodeIfPresent(Knob.self, forKey: .knob) ?? Knob()
         keys = try c.decodeIfPresent([Key].self, forKey: .keys) ?? []
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        picker = try c.decodeIfPresent(String.self, forKey: .picker) ?? "auto"
     }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -356,6 +368,13 @@ struct Profile: Codable, Hashable, Identifiable {
         try c.encode(onEnter, forKey: .onEnter)       // explicit null
         try c.encode(knob, forKey: .knob)
         try c.encode(keys, forKey: .keys)
+        if !enabled { try c.encode(enabled, forKey: .enabled) }        // omitted when true
+        if picker != "auto" { try c.encode(picker, forKey: .picker) }  // omitted when "auto"
+    }
+
+    /// The picker rule after resolving "auto": "always" for manual profiles (no apps), else "app".
+    var effectivePicker: String {
+        picker == "auto" ? (apps.isEmpty ? "always" : "app") : picker
     }
 
     /// Content equality ignoring the UI identity.
@@ -380,6 +399,12 @@ struct ProfilesDoc: Codable, Hashable {
     }
 
     func profile(id: String) -> Profile? { profiles.first { $0.id == id } }
+
+    /// The copy the pad gets: only enabled profiles, in order. Settings unchanged.
+    var padDoc: ProfilesDoc {
+        var d = self; d.profiles = profiles.filter(\.enabled); return d
+    }
+    var enabledCount: Int { profiles.filter(\.enabled).count }
 }
 
 // MARK: - Coding

@@ -17,7 +17,8 @@ struct EditorSidebar: View {
                     ProfileRow(profile: p,
                                live: link.connected && link.currentProfileId == p.id,
                                pinned: link.pinnedId == p.id,
-                               hasError: store.issues.contains { $0.profileUID == p.uid && $0.severity == .error })
+                               hasError: store.issues.contains { $0.profileUID == p.uid && $0.severity == .error },
+                               setEnabled: { on in setEnabled(p.uid, on) })
                         .tag(SidebarItem.profile(p.uid))
                         .contextMenu { menu(p) }
                 }
@@ -43,7 +44,8 @@ struct EditorSidebar: View {
                     .help("Delete profile")
                     .disabled(editor.selectedUID == nil || store.doc.profiles.count <= 1)
                 Spacer()
-                Text("\(store.doc.profiles.count) profiles").font(.caption).foregroundStyle(.tertiary)
+                Text("\(store.doc.enabledCount) of \(store.doc.profiles.count) on pad").font(.caption).foregroundStyle(.tertiary)
+                    .help("Profiles that are on are sent to the pad; the others stay on this Mac.")
             }
             .buttonStyle(.borderless)
             .padding(.horizontal, 10)
@@ -65,7 +67,12 @@ struct EditorSidebar: View {
     }
 
     @ViewBuilder private func menu(_ p: Profile) -> some View {
-        Button("Show on Pad") { link.selectProfile(p.id) }.disabled(!link.connected)
+        Button("Show on Pad") { link.selectProfile(p.id) }.disabled(!link.connected || !p.enabled)
+        if p.enabled {
+            Button("Disable (Keep Off Pad)") { setEnabled(p.uid, false) }
+        } else {
+            Button("Enable (Send to Pad)") { setEnabled(p.uid, true) }
+        }
         Divider()
         Button("Duplicate") { duplicate(p.uid) }
         Button("Export…") { EditorTransfer.export(store: store, uids: [p.uid], suggestedName: p.name.isEmpty ? p.id : p.name) }
@@ -81,6 +88,10 @@ struct EditorSidebar: View {
         Divider()
         Button("Delete…", role: .destructive) { confirmDelete = p.uid }
             .disabled(store.doc.profiles.count <= 1)
+    }
+
+    private func setEnabled(_ u: UUID, _ on: Bool) {
+        editor.edit(u, on ? "Turn On Profile" : "Turn Off Profile") { $0.enabled = on }
     }
 
     private func duplicate(_ u: UUID) {
@@ -104,11 +115,15 @@ struct ProfileRow: View {
     var live = false
     var pinned = false
     var hasError = false
+    /// Shows the on/off checkbox at the trailing edge when set.
+    var setEnabled: ((Bool) -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 9) {
             icon
                 .frame(width: 26, height: 26)
+                .opacity(profile.enabled ? 1 : 0.4)
+                .saturation(profile.enabled ? 1 : 0)
                 .overlay(alignment: .bottomTrailing) {
                     Circle().fill(Color(hex: profile.color)).frame(width: 9, height: 9)
                         .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
@@ -119,13 +134,20 @@ struct ProfileRow: View {
                     Text(profile.name.isEmpty ? profile.id : profile.name).fontWeight(.medium).lineLimit(1)
                     if hasError { Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red).font(.caption) }
                 }
-                Text(appsLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(profile.enabled ? appsLine : "Off – not on pad").font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+            .opacity(profile.enabled ? 1 : 0.5)
             Spacer(minLength: 2)
             if pinned {
                 Image(systemName: "pin.fill").font(.caption).foregroundStyle(.orange).help("Pinned (meeting)")
             } else if live {
                 StatusDot(color: .green).help("The pad is showing this profile")
+            }
+            if let setEnabled {
+                Toggle("Send to pad", isOn: Binding(get: { profile.enabled }, set: setEnabled))
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+                    .help(profile.enabled ? "On the pad. Uncheck to keep it on this Mac only." : "Off: not on the pad. Check to send it to the pad.")
             }
         }
         .padding(.vertical, 3)

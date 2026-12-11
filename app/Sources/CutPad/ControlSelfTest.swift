@@ -243,6 +243,37 @@ extension SelfTest {
         r = await rpc("settings.set", ["settings": ["doubleTapMs": 900]])
         check(code(r) == 2 && store.doc.settings.doubleTapMs == 450, "control: settings.set doubleTapMs 900 → 2", "\(r)")
 
+        // Enabled profiles + knob picker: get always returns them, put accepts them, list shows them.
+        r = await rpc("profiles.get", ["id": tid])
+        check(dict(r)["enabled"] as? Bool == true && dict(r)["picker"] as? String == "auto", "control: profiles.get has enabled / picker", "\(r)")
+        var off = dict(r); off["enabled"] = false; off["picker"] = "app"
+        r = await rpc("profiles.put", ["profile": off])
+        check(store.profile(id: tid)?.enabled == false && store.profile(id: tid)?.picker == "app", "control: profiles.put enabled false / picker app", "\(r)")
+        r = await rpc("profiles.get", ["id": tid])
+        check(dict(r)["enabled"] as? Bool == false && dict(r)["picker"] as? String == "app", "control: profiles.get returns enabled false", "\(r)")
+        var noFlags = dict(r); noFlags.removeValue(forKey: "enabled"); noFlags.removeValue(forKey: "picker"); noFlags["color"] = "#223344"
+        r = await rpc("profiles.put", ["profile": noFlags])
+        check(store.profile(id: tid)?.enabled == false && store.profile(id: tid)?.picker == "app" && store.profile(id: tid)?.color == "#223344",
+              "control: profiles.put without enabled / picker keeps them", "\(r)")
+        r = await rpc("profiles.list")
+        let row = ((result(r) as? [[String: Any]]) ?? []).first { $0["id"] as? String == tid }
+        check(row?["enabled"] as? Bool == false && row?["onPad"] as? Bool == false && row?["picker"] as? String == "app"
+              && row?["pickerEffective"] as? String == "app", "control: profiles.list has enabled / picker / onPad false", "\(row ?? [:])")
+        var badPicker = noFlags; badPicker["picker"] = "sometimes"
+        r = await rpc("profiles.put", ["profile": badPicker])
+        check(code(r) == 2 && store.profile(id: tid)?.picker == "app", "control: profiles.put bad picker → 2", "\(r)")
+        var on = noFlags; on["enabled"] = true; on["picker"] = "auto"
+        r = await rpc("profiles.put", ["profile": on])
+        check(store.profile(id: tid)?.enabled == true && store.profile(id: tid)?.picker == "auto", "control: profiles.put enabled true", "\(r)")
+        r = await rpc("settings.set", ["settings": ["pickerMode": "all"]])
+        check(dict(r)["pickerMode"] as? String == "all" && store.doc.settings.pickerMode == "all", "control: settings.set pickerMode all", "\(r)")
+        r = await rpc("settings.set", ["settings": ["pickerMode": "most"]])
+        check(code(r) == 2 && store.doc.settings.pickerMode == "all", "control: settings.set pickerMode bad → 2", "\(r)")
+        r = await rpc("settings.set", ["settings": ["pickerMode": 3]])
+        check(code(r) == 2 && store.doc.settings.pickerMode == "all", "control: settings.set pickerMode non-string → 2", "\(r)")
+        r = await rpc("settings.set", ["settings": ["pickerMode": "smart"]])
+        check(store.doc.settings.pickerMode == "smart", "control: settings.set pickerMode smart", "\(r)")
+
         // swap / clear
         let k0 = store.profile(id: tid)!.keys[0], k1 = store.profile(id: tid)!.keys[1]
         r = await rpc("slots.swap", ["profile": tid, "a": 1, "b": 2])
@@ -334,10 +365,12 @@ extension SelfTest {
         try? "Adafruit CircuitPython 10.2.1".write(to: drive.appendingPathComponent("boot_out.txt"), atomically: true, encoding: .utf8)
         r = await rpc("sync", ["wait": true, "timeout": 2])
         let onDrive = (try? Data(contentsOf: drive.appendingPathComponent("profiles.json"))).flatMap { try? ProfileCoding.decode($0) }
-        check(dict(r)["state"] as? String == "synced" && onDrive.map { AppModel.sameContent($0, store.doc) } == true,
-              "control: sync writes the (scratch) drive", "\(r)")
+        check(dict(r)["state"] as? String == "synced" && onDrive.map { AppModel.sameContent($0, store.doc.padDoc) } == true
+              && onDrive?.profiles.allSatisfy(\.enabled) == true,
+              "control: sync writes the (scratch) drive (enabled profiles only)", "\(r)")
         r = await rpc("profiles.list")
-        check(((result(r) as? [[String: Any]]) ?? []).allSatisfy { $0["onPad"] as? Bool == true }, "control: onPad after sync")
+        check(((result(r) as? [[String: Any]]) ?? []).allSatisfy { $0["onPad"] as? Bool == ($0["enabled"] as? Bool) },
+              "control: onPad after sync (enabled profiles on, disabled off)")
 
         // pad.show: not connected → 3; with the fake pad → PROFILE line
         r = await rpc("pad.show", ["profile": firstID])

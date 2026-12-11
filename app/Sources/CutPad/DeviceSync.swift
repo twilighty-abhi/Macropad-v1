@@ -1,4 +1,6 @@
 // Writes profiles.json to the CIRCUITPY drive and tracks whether it matches the Mac copy.
+// The pad gets `doc.padDoc`: only enabled profiles. Every comparison here uses that copy,
+// so a pad without the Mac's disabled profiles is in sync.
 import Foundation
 
 @MainActor
@@ -56,14 +58,14 @@ final class DeviceSync: ObservableObject {
         return Self.findDrive()
     }
 
-    /// Re-checks the drive and compares the device copy with `doc`.
+    /// Re-checks the drive and compares the device copy with `doc` (its enabled profiles).
     func refresh(doc: ProfilesDoc) {
         // Assign only on change: every @Published write invalidates the views observing this.
         guard let drive = locateDrive() else { setDrive(nil); setState(.noDrive); return }
         setDrive(drive)
         let file = drive.appendingPathComponent(Self.fileName)
         guard let onDevice = try? Data(contentsOf: file) else { setState(.missing); return }
-        guard let local = try? ProfileCoding.compact(doc) else { setState(.error("Encode failed")); return }
+        guard let local = try? ProfileCoding.compact(doc.padDoc) else { setState(.error("Encode failed")); return }
         setState(Self.same(onDevice, local) ? .inSync : .differs)
     }
 
@@ -71,9 +73,11 @@ final class DeviceSync: ObservableObject {
     private func setState(_ s: State) { if state != s { state = s } }
 
     /// Same bytes, or the device copy decodes to the same content (e.g. written by another tool).
+    /// `localCompact` is the compact pad copy (`padDoc`); disabled profiles in the device file
+    /// are ignored, as the firmware ignores them.
     static func same(_ onDevice: Data, _ localCompact: Data) -> Bool {
         if onDevice == localCompact { return true }
-        guard let d = try? ProfileCoding.decode(onDevice), let c = try? ProfileCoding.compact(d) else { return false }
+        guard let d = try? ProfileCoding.decode(onDevice), let c = try? ProfileCoding.compact(d.padDoc) else { return false }
         return c == localCompact
     }
 
@@ -84,13 +88,13 @@ final class DeviceSync: ObservableObject {
         return Result { try ProfileCoding.decode(data) }
     }
 
-    /// Writes compact JSON via profiles.json.tmp + rename. Throws on failure.
+    /// Writes the compact pad copy (enabled profiles only) via profiles.json.tmp + rename. Throws on failure.
     @discardableResult
     func sync(doc: ProfilesDoc) throws -> URL {
         guard let drive = locateDrive() else { throw SyncError("CIRCUITPY drive not found") }
         syncing = true
         defer { syncing = false }
-        let data = try ProfileCoding.compact(doc)
+        let data = try ProfileCoding.compact(doc.padDoc)
         let file = drive.appendingPathComponent(Self.fileName)
         let tmp = drive.appendingPathComponent(Self.fileName + ".tmp")
         // Skip the write (and the device reload it causes) if nothing changed.

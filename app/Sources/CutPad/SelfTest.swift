@@ -39,6 +39,7 @@ enum SelfTest {
         print("Bridge"); await bridgeTests(tmp)
         print("Live state"); await liveStateTests(tmp)
         print("Device profiles"); await deviceProfilesTests(tmp)
+        print("Enabled profiles"); enabledProfilesTests(tmp)
         print("Control"); await controlTests(tmp)   // Control API (ControlSelfTest.swift)
         print("Setup"); await setupTests(tmp)
         print("Library"); libraryTests()
@@ -265,7 +266,7 @@ enum SelfTest {
         do {
             let url = try sync.sync(doc: doc)
             let written = try Data(contentsOf: url)
-            check(written == (try ProfileCoding.compact(doc)), "sync writes compact JSON")
+            check(written == (try ProfileCoding.compact(doc.padDoc)), "sync writes compact JSON (enabled profiles)")
             check(!FileManager.default.fileExists(atPath: drive.appendingPathComponent("profiles.json.tmp").path), "no .tmp left behind")
             check(sync.state == .inSync, "state in sync after write")
             doc.profiles[0].name = "CHANGED"
@@ -775,6 +776,127 @@ enum SelfTest {
         sync2.refresh(doc: model2.store.doc)
         check(await waitUntil(2) { model2.store.doc.profiles.first?.name == "PADY" }, "drive mount → device profiles checked + imported",
               "\(model2.deviceProfiles)")
+    }
+
+    // MARK: Enabled profiles + knob picker
+
+    static func enabledProfilesTests(_ tmp: URL) {
+        let dec = JSONDecoder()
+        let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
+        func str<T: Encodable>(_ v: T) -> String { (try? enc.encode(v)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
+
+        // Model: defaults, omit-when-default, round trip.
+        let old = try? dec.decode(Profile.self, from: Data(#"{"id":"a","name":"A","keys":[]}"#.utf8))
+        check(old?.enabled == true && old?.picker == "auto", "enabled: missing fields → true / auto")
+        let plain = Profile.blank(id: "a", name: "A")
+        check(!str(plain).contains("enabled") && !str(plain).contains("picker"), "enabled: defaults are not written", str(plain))
+        var off = plain; off.enabled = false; off.picker = "never"
+        check(str(off).contains(#""enabled":false"#) && str(off).contains(#""picker":"never""#), "enabled: false / picker written", str(off))
+        let rt = (try? enc.encode(off)).flatMap { try? dec.decode(Profile.self, from: $0) }
+        check(rt.map { $0.sameContent(as: off) } == true, "enabled: profile round-trip")
+        var allOn = off; allOn.enabled = true; allOn.picker = "auto"
+        check(str(allOn) == str(plain), "enabled: back to defaults writes the old bytes")
+        let st = try? dec.decode(Settings.self, from: Data(#"{"brightness":0.2}"#.utf8))
+        check(st?.pickerMode == "smart" && str(Settings()).contains(#""pickerMode":"smart""#), "pickerMode: default smart, always written")
+        var st2 = Settings(); st2.pickerMode = "all"
+        check((try? enc.encode(st2)).flatMap { try? dec.decode(Settings.self, from: $0) } == st2, "pickerMode: round-trip")
+        var withApps = plain; withApps.apps = ["com.x"]
+        check(plain.effectivePicker == "always" && withApps.effectivePicker == "app" && off.effectivePicker == "never",
+              "picker: auto resolves by apps")
+
+        // A small doc: a, b (off), c, d (off).
+        func prof(_ id: String, _ on: Bool) -> Profile { var p = Profile.blank(id: id, name: id.uppercased()); p.enabled = on; return p }
+        var doc = ProfilesDoc(profiles: [prof("a", true), prof("b", false), prof("c", true), prof("d", false)])
+        doc.settings.fallbackProfile = "a"; doc.settings.meetingDefault = "a"; doc.settings.meetingUrls = [:]
+        check(doc.padDoc.profiles.map(\.id) == ["a", "c"] && doc.enabledCount == 2 && doc.padDoc.settings == doc.settings,
+              "padDoc: enabled profiles only, in order")
+        if let c = try? ProfileCoding.compact(doc.padDoc) {
+            check(!String(decoding: c, as: UTF8.self).contains("enabled"), "padDoc: compact has no enabled key")
+        }
+
+        // Validation.
+        func issues(_ f: (inout ProfilesDoc) -> Void) -> [Issue] { var d = doc; f(&d); return Validator.validate(d) }
+        func errs(_ f: (inout ProfilesDoc) -> Void) -> [String] { issues(f).filter { $0.severity == .error }.map(\.message) }
+        func warns(_ f: (inout ProfilesDoc) -> Void) -> [String] { issues(f).filter { $0.severity == .warning }.map(\.message) }
+        check(errs { _ in }.isEmpty && warns { _ in }.isEmpty, "validate: doc with disabled profiles is clean",
+              (errs { _ in } + warns { _ in }).joined(separator: "; "))
+        check(errs { d in for i in d.profiles.indices { d.profiles[i].enabled = false } }.contains { $0.contains("at least one") },
+              "validate: no enabled profile → error")
+        check(errs { $0.settings.fallbackProfile = "b" }.contains { $0.contains("fallback") && $0.contains("disabled") },
+              "validate: fallback disabled → error")
+        check(warns { $0.settings.meetingDefault = "b" }.contains { $0.contains("disabled") } && errs { $0.settings.meetingDefault = "b" }.isEmpty,
+              "validate: meetingDefault disabled → warning")
+        check(warns { $0.settings.meetingUrls = ["x.com": "d"] }.contains { $0.contains("x.com") && $0.contains("disabled") },
+              "validate: meetingUrls → disabled → warning")
+        check(warns { $0.profiles[0].keys[0].tap = .profile("b") }.contains { $0.contains("disabled") }, "validate: switch to disabled → warning")
+        check(warns { $0.profiles[0].onEnter = .multi([.profile("d")], delayMs: nil) }.contains { $0.contains("disabled") },
+              "validate: onEnter / multi to disabled → warning")
+        check(warns { $0.profiles[1].keys[0].tap = .profile("d") }.isEmpty, "validate: disabled → disabled is not warned")
+        check(errs { $0.profiles[0].picker = "sometimes" }.contains { $0.contains("picker") }, "validate: bad picker → error")
+        check(warns { $0.profiles[0].picker = "app" }.contains { $0.contains("no apps") }, "validate: picker app without apps → warning")
+        check(errs { $0.settings.pickerMode = "most" }.contains { $0.contains("pickerMode") }, "validate: bad pickerMode → error")
+
+        // Merge on import: the pad's enabled set + the Mac's disabled ones.
+        var dev = ProfilesDoc(profiles: [prof("c", true), prof("x", true), prof("d", true)])
+        dev.settings = doc.settings; dev.settings.brightness = 0.5; dev.settings.fallbackProfile = "c"
+        dev.profiles[0].name = "PADC"
+        let m = AppModel.mergeDeviceImport(local: doc, device: dev)
+        check(m.profiles.map(\.id) == ["b", "c", "x", "d"] && m.profile(id: "d")?.enabled == true && m.profile(id: "b")?.enabled == false
+              && m.profile(id: "c")?.name == "PADC" && m.settings == dev.settings,
+              "merge: pad profiles + disabled kept, pad wins an id clash", m.profiles.map { "\($0.id)\($0.enabled ? "" : "-off")" }.joined(separator: ","))
+        check(AppModel.samePadContent(m, dev), "merge: result's pad copy equals the pad's")
+        var devStray = dev; devStray.profiles.append(prof("zz", false))
+        check(AppModel.mergeDeviceImport(local: doc, device: devStray).profile(id: "zz") == nil, "merge: a disabled profile in the pad file is dropped")
+        var local2 = doc; local2.profiles.insert(prof("first-off", false), at: 0)
+        check(AppModel.mergeDeviceImport(local: local2, device: dev).profiles.first?.id == "first-off", "merge: leading disabled profile stays first")
+
+        // Sync writes and compares only the pad copy.
+        let drive = tmp.appendingPathComponent("en/CIRCUITPY")
+        try? FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        try? "Adafruit CircuitPython 10.2.1".write(to: drive.appendingPathComponent("boot_out.txt"), atomically: true, encoding: .utf8)
+        let devFile = drive.appendingPathComponent(DeviceSync.fileName)
+        let sync = DeviceSync(driveOverride: drive)
+        do {
+            try sync.sync(doc: doc)
+            let onPad = try ProfileCoding.decode(Data(contentsOf: devFile))
+            check(onPad.profiles.map(\.id) == ["a", "c"] && sync.state == .inSync, "sync: pad gets enabled profiles only", "\(onPad.profiles.map(\.id))")
+            var d2 = doc; d2.profiles[3].keys[0].label = "CHG"
+            sync.refresh(doc: d2)
+            check(sync.state == .inSync, "sync: editing a disabled profile keeps the pad in sync")
+            d2.profiles[2].enabled = false
+            sync.refresh(doc: d2)
+            check(sync.state == .differs, "sync: disabling a profile → pad differs")
+            d2 = doc; d2.profiles[1].enabled = true
+            sync.refresh(doc: d2)
+            check(sync.state == .differs, "sync: enabling a profile → pad differs")
+            var full = doc; full.profiles[1].enabled = false
+            try ProfileCoding.compact(full).write(to: devFile)       // a pad file still holding disabled profiles
+            sync.refresh(doc: doc)
+            check(sync.state == .inSync, "sync: disabled profiles in the pad file are ignored")
+        } catch { check(false, "sync with disabled profiles", "\(error)") }
+
+        // AppModel: conflict detection and Import from Pad keep the Mac's disabled profiles.
+        let suite = "cutpad-selftest-en-\(getpid())"
+        let defs = UserDefaults(suiteName: suite)!
+        defs.removePersistentDomain(forName: suite)
+        defer { defs.removePersistentDomain(forName: suite) }
+        let store = ProfileStore(fileURL: tmp.appendingPathComponent("en/local/profiles.json"))
+        store.doc = doc; store.saveNow()
+        let model = AppModel(store: store, link: DeviceLink(portOverride: "/nonexistent"), meeting: MeetingMonitor(),
+                             sync: sync, bridge: MeetingBridge(port: 1), output: OutputVolumeMonitor(), defaults: defs)
+        try? ProfileCoding.compact(doc.padDoc).write(to: devFile)
+        model.checkDeviceProfiles()
+        check(model.deviceProfiles == .same, "device: pad without the disabled profiles is not a conflict", "\(model.deviceProfiles)")
+        try? ProfileCoding.compact(dev).write(to: devFile)
+        model.checkDeviceProfiles()
+        if case .differs = model.deviceProfiles { check(store.doc.profiles.count == 4, "device: different pad → differs, nothing imported") }
+        else { check(false, "device: different pad → differs", "\(model.deviceProfiles)") }
+        model.importDeviceProfiles()
+        check(store.doc.profiles.map(\.id) == ["b", "c", "x", "d"] && store.profile(id: "b")?.enabled == false
+              && model.deviceProfiles == .same && sync.state == .inSync,
+              "device: Import from Pad keeps disabled profiles", "\(store.doc.profiles.map(\.id)) \(model.deviceProfiles) \(sync.state)")
+        let reread = (try? Data(contentsOf: store.fileURL)).flatMap { try? ProfileCoding.decode($0) }
+        check(reread?.profile(id: "b")?.enabled == false, "device: disabled profile saved after import")
     }
 
     // MARK: Library (presets + LabelSuggest)

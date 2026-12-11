@@ -32,7 +32,7 @@ struct MenuBarContent: View {
         Menu("Switch Profile") {
             Picker("Profile", selection: Binding(get: { link.currentProfileId ?? "" },
                                                  set: { if !$0.isEmpty { link.selectProfile($0) } })) {
-                ForEach(store.doc.profiles) { p in
+                ForEach(store.doc.profiles.filter(\.enabled)) { p in
                     Label { Text(p.name) } icon: { Image(nsImage: SetupSwatch.image(p.color, size: 12)) }.tag(p.id)
                 }
             }
