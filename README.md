@@ -59,7 +59,7 @@ flowchart LR
     end
     FW -- "USB HID: keys, media" --> APPS
     FW <-- "USB CDC data port:<br/>APP, PIN, LABEL, VALUE / RUN, EV" --> APP
-    APP -- "writes profiles.json<br/>(CIRCUITPY drive)" --> FW
+    APP -- "sends profiles.json<br/>(USB serial)" --> FW
     EXT <-- "WebSocket 127.0.0.1:47613" --> APP
     CLI <-- "Unix socket (0600)" --> APP
     MCP <-- "Unix socket (0600)" --> APP
@@ -67,7 +67,7 @@ flowchart LR
 
 - Key chords, media keys and typed text go straight from the pad to the Mac as a USB keyboard, so they work with or without the app.
 - The app talks to the pad over a second USB serial port: it sends the frontmost app, live labels and values; the pad sends back host actions (`RUN`) and raw key events.
-- Profiles are edited in the app and written to `profiles.json` on the pad's CIRCUITPY drive, which reloads automatically.
+- Profiles are edited in the app and sent to the pad over USB serial when you click Apply to Pad; the pad stores them in `profiles.json` and reloads. The pad hides its CIRCUITPY drive, so no disk appears on the Mac (`cutpad drive` shows it for firmware updates).
 
 The protocol and the profile schema are specified in [spec/SPEC.md](spec/SPEC.md).
 
@@ -87,8 +87,8 @@ Pinout, wiring diagram and assembly tips: **[docs/hardware.md](docs/hardware.md)
 
 ### 1. Flash the firmware
 1. Install CircuitPython 10.x on the XIAO RP2040 (hold **BOOT** while plugging it in, then drop the UF2 onto the `RPI-RP2` drive).
-2. Copy the libraries `adafruit_hid`, `adafruit_displayio_ssd1306`, `adafruit_display_text` and `neopixel` into `CIRCUITPY/lib`.
-3. Copy `firmware/boot.py`, `firmware/code.py` and `firmware/profiles.json` to the root of `CIRCUITPY`, then unplug and replug the pad (`boot.py` only takes effect after a hard reset).
+2. Copy the libraries `adafruit_hid`, `adafruit_displayio_ssd1306`, `adafruit_display_text` and `neopixel` into `CIRCUITPY/lib`, and `firmware/screensaver.mpy`, `firmware/profile_loader.mpy` and `firmware/padfs.mpy` there too.
+3. Copy `firmware/boot.py`, `firmware/code.py` and `firmware/profiles.json` to the root of `CIRCUITPY`, then unplug and replug the pad (`boot.py` only takes effect after a hard reset). From then on the CIRCUITPY drive stays hidden; see [docs/firmware.md](docs/firmware.md#the-hidden-circuitpy-drive) to show it for updates.
 
 Details and troubleshooting: **[docs/firmware.md](docs/firmware.md)**.
 

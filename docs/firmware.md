@@ -32,31 +32,50 @@ circup install adafruit_hid adafruit_displayio_ssd1306 adafruit_display_text neo
 
 | File | Copy to | What it does |
 |---|---|---|
-| `firmware/boot.py` | `CIRCUITPY/boot.py` | Enables a second USB serial port (`data`) for CutPad.app. The REPL console stays on the first port. |
+| `firmware/boot.py` | `CIRCUITPY/boot.py` | Enables a second USB serial port (`data`) for CutPad.app (the REPL console stays on the first port), and hides the CIRCUITPY drive (see below). |
 | `firmware/code.py` | `CIRCUITPY/code.py` | The firmware. |
 | `firmware/screensaver.mpy` | `CIRCUITPY/lib/screensaver.mpy` | Screensavers and the boot animation, precompiled. Without it the pad still works, but the panel just turns off at `screenSleepSec` and there's no boot animation. |
 | `firmware/profile_loader.mpy` | `CIRCUITPY/lib/profile_loader.mpy` | Reads and compiles `profiles.json` at boot, precompiled. Without it the pad uses its built-in `desktop` profile and reports `ERR`. |
+| `firmware/padfs.mpy` | `CIRCUITPY/lib/padfs.mpy` | Receives `profiles.json` from the app over the serial port, precompiled. Required. |
 | `firmware/profiles.json` | `CIRCUITPY/profiles.json` | The factory profiles (a minified copy of `spec/profiles.default.json`). |
 
 ```sh
 cp firmware/boot.py firmware/code.py firmware/profiles.json /Volumes/CIRCUITPY/
-cp -X firmware/screensaver.mpy firmware/profile_loader.mpy /Volumes/CIRCUITPY/lib/
+cp -X firmware/screensaver.mpy firmware/profile_loader.mpy firmware/padfs.mpy /Volumes/CIRCUITPY/lib/
 sync
 ```
 
-The pad compiles `code.py` from source at every boot, and a larger `code.py` runs out of RAM while compiling. That's why the screensavers, the boot animation and the profile loader ship as `.mpy` bytecode in `lib/`. The loader is dropped from RAM again once the profiles are loaded.
+The pad compiles `code.py` from source at every boot, and a larger `code.py` runs out of RAM while compiling. That's why the screensavers, the boot animation, the profile loader and the file transfer ship as `.mpy` bytecode in `lib/`. The loader is dropped from RAM again once the profiles are loaded.
 
 ### Rebuilding the .mpy files
 
-After editing `firmware/screensaver.py` or `firmware/profile_loader.py`, rebuild them with Adafruit's `mpy-cross` for CircuitPython 10.x. Download the build for your OS from [Adafruit's mpy-cross listing](https://adafruit-circuit-python.s3.amazonaws.com/index.html?prefix=bin/mpy-cross/) (macOS: `macos/mpy-cross-macos-10.x.y-arm64`) and make it executable. Don't add it to the repo.
+After editing `firmware/screensaver.py`, `firmware/profile_loader.py` or `firmware/padfs.py`, rebuild them with Adafruit's `mpy-cross` for CircuitPython 10.x. Download the build for your OS from [Adafruit's mpy-cross listing](https://adafruit-circuit-python.s3.amazonaws.com/index.html?prefix=bin/mpy-cross/) (macOS: `macos/mpy-cross-macos-10.x.y-arm64`) and make it executable. Don't add it to the repo.
 
 ```sh
 firmware/build_mpy.sh /path/to/mpy-cross     # or: MPY_CROSS=/path/to/mpy-cross firmware/build_mpy.sh
 ```
 
-The script writes `firmware/screensaver.mpy` and `firmware/profile_loader.mpy`. Copy them to `CIRCUITPY/lib/` as shown above. An `.mpy` built by a different major version of CircuitPython fails to import, and the pad then runs without it.
+The script writes `firmware/screensaver.mpy`, `firmware/profile_loader.mpy` and `firmware/padfs.mpy`. Copy them to `CIRCUITPY/lib/` as shown above. An `.mpy` built by a different major version of CircuitPython fails to import, and the pad then runs without it.
 
-Then **unplug and replug the pad** (or press RESET). `boot.py` only runs on a hard reset; without it the app can't find the pad. Later changes to `code.py` or `profiles.json` reload automatically.
+Then **unplug and replug the pad** (or press RESET). `boot.py` only runs on a hard reset; without it the app can't find the pad.
+
+### The hidden CIRCUITPY drive
+
+After that replug the CIRCUITPY drive no longer appears on the Mac: `boot.py` hides it, so macOS doesn't
+mount a disk or warn "Disk Not Ejected Properly" when you unplug the pad. The firmware can then write its
+own files, and CutPad.app sends `profiles.json` over the serial port instead of copying it to a drive.
+
+To update the firmware later, show the drive for one boot:
+
+- `cutpad drive`, or CutPad › Settings › Device › **Show CIRCUITPY Drive** (the pad restarts with the drive), or
+- hold the **knob** down while plugging the pad in, or
+- CircuitPython safe mode: press RESET again while the LED blinks yellow at start-up (this also skips `code.py`).
+
+Copy the new files, run `sync`, then unplug and replug the pad to hide the drive again. While the drive is
+shown, changes to `code.py` or `profiles.json` reload automatically, and the app writes profiles to the drive.
+
+To keep the drive visible permanently, put back the old two-line `boot.py` (`import usb_cdc` /
+`usb_cdc.enable(console=True, data=True)`); the app then always syncs through the drive.
 
 You only have to copy `profiles.json` once: after that, CutPad.app writes it for you whenever you change a profile.
 
@@ -104,6 +123,7 @@ The pad shows up as a USB keyboard and media controller (HID) plus two serial po
 | Mac → pad | `LABEL <slot> <text>` · `STATE <slot> 0\|1` | Live label and inverted state (mic, camera, clock) |
 | Mac → pad | `VALUE <n> <text>` · `TOAST <text>` · `KEYS <names>` · `RELOAD` | Live value with a bar, big message, type a chord, reload |
 | Mac → pad | `SLEEP` · `WAKE` · `SAVER <name> [sec]` · `BOOTANIM` | Screen sleep/wake (Mac display sleeps, locks, wakes), preview a screensaver, replay the boot animation |
+| Mac → pad | `PUT` · `PUTD` · `PUTEND` · `GET` · `DRIVE` | Send `profiles.json` (checked with CRC-32, then the pad reloads), read it back, show the drive for one boot |
 | Pad → Mac | `SLEEP 1` · `SLEEP 0` | The pad's screen went to sleep / woke up |
 | Pad → Mac | `RUN <json>` | Run a Mac-side (host) action |
 | Pad → Mac | `EV KEY <0-5> DOWN\|UP` · `EV KNOB ...` | Raw events for the editor's live view |
@@ -116,6 +136,8 @@ The pad never blocks on the serial port, and it treats any line from the Mac as 
 - **See what the firmware prints:** open the console port, for example `screen /dev/cu.usbmodem1101 115200` (use the lower-numbered port; quit with `Ctrl-A` then `K`). Tracebacks and load errors appear there.
 - **Blank OLED:** check the I2C wiring and address (0x3C) in [hardware.md](hardware.md).
 - **App can't find the pad:** check that `boot.py` is on the drive, then replug. `ls /dev/cu.usbmodem*` should list two ports.
+- **macOS asks "Allow accessory to connect?"** after the drive is hidden or shown: the pad's USB setup changed. Click Allow.
+- **The pad loads fewer profiles than you have** (`ERR profiles.json: too large for RAM`): turn off profiles you don't use (they stay on the Mac), or make `code.py` smaller; every line in it costs RAM at boot.
 - **Dry run:** setting `DEBUG = True` in `code.py` prints HID reports instead of sending them and enables test-only `SIM` commands. Leave it `False` on a working pad.
 
 ## The original v1 firmware

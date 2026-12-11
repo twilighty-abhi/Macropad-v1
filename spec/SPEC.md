@@ -13,11 +13,16 @@ no app running.
 | Where | What |
 |---|---|
 | Mac: `~/Library/Application Support/CutPad/profiles.json` | Source of truth, edited by the app |
-| Device: `/profiles.json` on the CIRCUITPY drive | Copy the app writes ("Sync to device"). Written compact (no whitespace). Writing it triggers CircuitPython auto-reload, which is how the device picks it up. |
+| Device: `/profiles.json` on the pad's flash | Copy the app sends ("Apply to Pad"). Written compact (no whitespace), enabled profiles only. The pad then reloads its code to pick it up. |
 | `spec/profiles.default.json` | Factory default set. The app seeds from it on first run; the firmware falls back to a tiny built-in profile if `/profiles.json` is missing or invalid. |
 
-The app finds the drive as a mounted volume containing `boot_out.txt` whose text contains
-`CircuitPython` (normally `/Volumes/CIRCUITPY`). Write to `profiles.json.tmp`, then rename.
+Normally `boot.py` hides the CIRCUITPY drive (no disk on the Mac) and makes the filesystem
+writable by the firmware; the app then sends the file over the data serial port (`PUT`, §3) and
+reads it back with `GET`. The pad says so with `FS` in its hello. For firmware updates the drive
+is shown for one boot (hold the knob while plugging in, or `DRIVE`, §3); with the drive shown the
+firmware can't write files, there is no `FS`, and the app writes the drive instead: it finds it as
+a mounted volume containing `boot_out.txt` whose text contains `CircuitPython` (normally
+`/Volumes/CIRCUITPY`), writes `profiles.json.tmp`, then renames it (CircuitPython auto-reloads).
 
 ## 2. profiles.json schema
 
@@ -139,7 +144,7 @@ are ignored. Fields separated by one space; the last field may contain spaces.
 Host → device
 | Line | Meaning |
 |---|---|
-| `HELLO` | Device replies `CUTPAD 2 <fwVersion> <profileCount>` then `PROFILE ...` |
+| `HELLO` | Device replies `CUTPAD 2 <fwVersion> <profileCount> [FS]` then `PROFILE ...`. `FS`: the drive is hidden and the firmware can write files, so profiles go over this port (`PUT`/`GET`). |
 | `APP <bundleId>` | Frontmost app (sent on change and as a 2 s heartbeat). Device selects a profile: if pinned, ignore; else the last profile used for this app if it still matches, else the first profile whose `apps` prefix-matches, else `settings.fallbackProfile`. |
 | `PROFILE <id>` | Switch to profile (like a manual pick but never runs `onEnter`) |
 | `PIN <id>` / `UNPIN` | Pin a profile regardless of `APP` (meeting mode; see §5). `UNPIN` re-evaluates the last `APP`. Manual knob picks still work while pinned. |
@@ -151,6 +156,9 @@ Host → device
 | `WAKE` | Wake now (Mac display wakes / unlocks); resets the idle timer. |
 | `SAVER <name> [sec]` | Preview screensaver `snake`\|`bounce`\|`stars`\|`life`\|`matrix`\|`pong`\|`lines`\|`fireworks`\|`cycle`\|`off` for `sec` seconds (1–600, default 10; `cycle` shows the next saver every 4 s) at full contrast, LED unchanged, then back to the UI. Any input ends it (swallowed). Not reported as `SLEEP`. Bad name/seconds → `ERR bad SAVER <arg>`. |
 | `BOOTANIM` | Replay the boot animation (~1.2 s; the pad is busy meanwhile, input is queued). |
+| `PUT <size> <crc32>` · `PUTD <base64>`… · `PUTEND` | New `/profiles.json` (only with `FS`): `size` bytes, CRC-32 (IEEE, as zlib) in 8 hex digits, then the bytes as base64 lines of ≤384 bytes each, then `PUTEND`. The pad writes `/profiles.json.tmp`, checks size and CRC, renames it over `/profiles.json`, replies `PUT OK <size>` and reloads (it says hello again). Any failure: `ERR PUT <reason>` and the old file stays; lines after an error, and a transfer idle for 5 s, are dropped. The host may stream all lines without waiting. |
+| `GET` | The pad sends its `/profiles.json`: `FILE <size> <crc32>`, `FILED <base64>` lines (≤384 bytes each), `FILE END`; or `FILE NONE`. |
+| `DRIVE` | Show the CIRCUITPY drive for one boot (firmware updates): the pad writes `/drive_once`, replies `DRIVE OK` and resets; `boot.py` removes the marker and leaves the drive visible until the next reset or replug. Without `FS`: `ERR DRIVE drive already shown`. |
 
 Device → host
 | Line | Meaning |
@@ -162,8 +170,10 @@ Device → host
 | `EV KNOB <+n\|-n>` · `EV KNOB DOWN\|UP` | Raw knob events |
 | `ERR <text>` | e.g. `ERR profiles.json: <reason>` |
 | `SLEEP 1` / `SLEEP 0` | The screen went to sleep (saver or panel off) / woke up. `SLEEP 1` is repeated after `HELLO` while asleep. |
+| `PUT OK <size>` · `FILE …` · `DRIVE OK` | Replies to `PUT`, `GET`, `DRIVE` (above) |
 
-Device writes only when `usb_cdc.data.connected`, with `write_timeout = 0` (never block).
+Device writes only when `usb_cdc.data.connected`, with `write_timeout = 0` (never block), except
+while answering `GET`, when it waits up to 1 s per line for the host to read.
 Host considers the device gone if a write fails; reconnects every 2 s.
 
 ## 4. Device UI
@@ -306,7 +316,7 @@ App pushes (all live, from CoreAudio/CoreMediaIO listeners, never polling faster
   (system camera in use), else `CAM OFF`.
 - `bind:"mic"` (§6), `bind:"clock"` (§5) unchanged.
 
-Profiles also sync device → app: on connect the app reads `<drive>/profiles.json`. If it
+Profiles also sync device → app: on connect the app reads the pad's `profiles.json` (`GET`, or the drive). If it
 differs from the local copy and the local copy was never edited (equal to the bundled default),
 it imports the device copy automatically; otherwise the Device pane shows "Device has different
 profiles" with **Import from device** and **Send to device** buttons.

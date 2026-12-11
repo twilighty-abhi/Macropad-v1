@@ -112,6 +112,7 @@ Exit codes: `0` ok, `1` error (not found, validation, app unreachable), `2` usag
 | `key show\|clear <profile> <1-6\|knob>` · `key swap <profile> <a> <b>` | |
 | `presets [--kind key\|knob\|template] [--category C] [words…]` · `apps [query]` | look things up |
 | `validate [file]` · `sync [--no-wait]` · `show <profile>` (switch the pad now) | |
+| `drive` | restart the pad with its CIRCUITPY drive visible (firmware updates; hidden again after a replug) |
 | `settings [get]` · `settings set key=value…` | brightness, fastSpinMs, knobTapMs, doubleTapMs, fallbackProfile, autoMeeting, meetingUrls, meetingDefault, pickerMode, bootAnimation, screenDimSec, screenSleepSec, screenSaver, screenOffSec, ledSleep (`settings --help` lists types and ranges) |
 | `export [ids…] [-o file]` · `import <file\|-> [--replace]` · `undo` | |
 | `raw <method> ['<params json>']` | any §9 method |

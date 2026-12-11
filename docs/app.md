@@ -55,7 +55,7 @@ The **Setup** window (menu bar › Setup…) checks that the pad is connected, i
 
 On first launch CutPad seeds your profiles from the factory set. If the pad already holds different profiles and yours were never edited, CutPad imports the pad's copy; otherwise it asks whether to **Import from Pad** or **Send to Pad**.
 
-Your profiles live in `~/Library/Application Support/CutPad/profiles.json`. The pad's copy is `profiles.json` on its CIRCUITPY drive.
+Your profiles live in `~/Library/Application Support/CutPad/profiles.json`. The pad's copy is `profiles.json` on its flash; CutPad sends it over USB serial (the pad hides its CIRCUITPY drive).
 
 ## The menu bar
 
@@ -79,7 +79,7 @@ Shows whether the pad is connected, which profile it shows and the sync state, p
 
 - **New profile:** choose the app it's for (or "any app, by hand"), then a starting layout: Blank, Copy of the current profile, Generic App, Media Control, Video Editing, Meeting, Browser, Coding, AI Agent or Photo Culling.
 - **Undo** works for editor changes and for changes made through the CLI or MCP.
-- **Apply to Pad:** edits are saved on the Mac right away, but go to the pad only when you click **Apply to Pad** in the toolbar (⌘S), or **Apply Changes to Pad** in the menu bar. CutPad then writes your profiles to the pad's CIRCUITPY drive and the pad reloads them (about a second). Settings › General › "Send changes to the pad automatically" brings back automatic sending (off by default).
+- **Apply to Pad:** edits are saved on the Mac right away, but go to the pad only when you click **Apply to Pad** in the toolbar (⌘S), or **Apply Changes to Pad** in the menu bar. CutPad then sends your profiles to the pad over USB and the pad reloads them (a few seconds). Settings › General › "Send changes to the pad automatically" brings back automatic sending (off by default).
 
 ### Actions
 
@@ -157,5 +157,6 @@ Full reference: [AGENTS.md](../AGENTS.md). Protocol: [spec/SPEC.md §9](../spec/
 
 - **Log:** quit CutPad, then run `CUTPAD_DEBUG=1 /Applications/CutPad.app/Contents/MacOS/CutPad` to print the serial log. **Settings › Device** shows the same log.
 - **Pad not found:** check that `boot.py` is on CIRCUITPY and that you replugged the pad. `CUTPAD_PORT=/dev/cu.usbmodemXXXX` forces a serial port.
+- **Firmware updates:** Settings › Device › **Show CIRCUITPY Drive** (or `cutpad drive`) restarts the pad with its drive visible until you unplug it.
 - **Permissions reset after rebuilding:** see [Signing](#signing).
 - **Start fresh:** `app/packaging/uninstall.sh` removes the app, your profiles (export them first), its preferences, login item and permissions.
