@@ -22,8 +22,9 @@ the editor updates live, changes autosave, and auto-sync pushes them to the pad.
 | **Key** | `label` ≤6, `toast` ≤10 (shown big when fired; empty = label), uppercase ASCII. `tap` action. |
 | **Hold + turn** | A key's `hold` `{name, left, right}` is a scrub: hold the key, turn the knob. With a hold, tap fires on release. |
 | **Confirm** | `confirm: true` needs a double tap within 1 s (use for LEAVE, QUIT). |
+| **Double click** | A key's `double` action fires on two taps within `settings.doubleTapMs` (default 300 ms, 150–800) instead of `tap`; `doubleToast` ≤10 (empty = `<LABEL> X2`). A single tap on such a key fires after that window. Not with `confirm`. The knob's `doublePress` works the same for its press. |
 | **Bind** | `bind` makes a label live: `mic`, `cam`, `speaker` (mute state) or `clock`. |
-| **Knob** | `label` ≤7; `turn.left/right` per detent; `fastLeft/fastRight` when spun fast (null = same); `press` = tap. Hold the knob + turn picks a profile (built in). |
+| **Knob** | `label` ≤7; `turn.left/right` per detent; `fastLeft/fastRight` when spun fast (null = same); `press` = tap; `doublePress` = double press (null = none). Hold the knob + turn picks a profile (built in). |
 | **Actions** | key chord, media key, typed text, J/K/L shuttle, profile switch, multi-step, or a host action run by the Mac app: open app/URL, shell, AppleScript, Shortcuts, mic/meeting controls. |
 | **Screen** | Global settings guard the OLED against burn-in: `screenDimSec` (idle s before dimming, default 30), `screenSleepSec` (before the screensaver, 120), `screenOffSec` (before the panel turns off, 1800); 0 = never, keep dim ≤ sleep ≤ off. `screenSaver` `snake`\|`bounce`\|`stars`\|`life`\|`matrix`\|`pong`\|`lines`\|`fireworks`\|`cycle`\|`off`; `bootAnimation`, `ledSleep` (LED off while asleep) are true/false. A press while asleep only wakes the screen. The pad also sleeps when the Mac's display sleeps or locks. |
 | **Sync** | Automatic after every change. `cutpad sync` forces it; `cutpad validate` shows problems that block it. |
@@ -65,6 +66,11 @@ cutpad knob set desktop --label VOLUME --left media:volume_down --right media:vo
 # A key with a scrub: tap = undo, hold + turn = walk undo history
 cutpad key set code 5 --shortcut cmd+z --label UNDO --hold-name HISTORY --hold-left cmd+z --hold-right cmd+shift+z
 
+# Double click: tap = undo, double-click = redo; knob double press = next track; faster double click
+cutpad key set code 5 --shortcut cmd+z --label UNDO --double cmd+shift+z --double-toast REDO
+cutpad knob set desktop --double-press media:next
+cutpad settings set doubleTapMs=250
+
 # Type text, open a URL, run a command, double-tap to quit
 cutpad key set agent 5 --text "continue" --label CONT
 cutpad key set desktop 6 --open-url https://calendar.google.com --label CAL
@@ -91,13 +97,13 @@ Exit codes: `0` ok, `1` error (not found, validation, app unreachable), `2` usag
 | `profile set <id> [--app A]… [--add-app A] [--remove-app A] [--no-apps] [--color #RRGGBB] [--on-enter SPEC]` | edit apps/colour |
 | `profile put <file\|->` | create/replace a whole profile from JSON |
 | `profile rename <id> [--name N] [--id NEW]` · `profile move <id> <index>` · `profile delete <id>` | |
-| `key set <profile> <1-6> <action> [--label L] [--toast T] [--hold-name N --hold-left S --hold-right S \| --no-hold] [--confirm\|--no-confirm] [--bind mic\|cam\|speaker\|clock\|none]` | set a key |
+| `key set <profile> <1-6> <action> [--label L] [--toast T] [--hold-name N --hold-left S --hold-right S \| --no-hold] [--confirm\|--no-confirm] [--double SPEC [--double-toast T] \| --no-double] [--bind mic\|cam\|speaker\|clock\|none]` | set a key |
 | action flags: `--preset ID` `--shortcut "cmd+shift+4"` `--media play_pause` `--text "hi"` `--open-app <bundleID\|name>` `--open-url URL` `--shell CMD` `--run-shortcut NAME` `--applescript SRC` `--go <profile\|next\|prev>` `--tap SPEC` `--json '<Key JSON>'` | one per call |
-| `knob set <profile> [--preset knob.ID \| --json '<Knob JSON>'] [--label L] [--left S] [--right S] [--fast-left S] [--fast-right S] [--no-fast] [--press S]` | set the knob (also `key set <p> knob …`) |
+| `knob set <profile> [--preset knob.ID \| --json '<Knob JSON>'] [--label L] [--left S] [--right S] [--fast-left S] [--fast-right S] [--no-fast] [--press S] [--double-press S \| --no-double-press]` | set the knob (also `key set <p> knob …`) |
 | `key show\|clear <profile> <1-6\|knob>` · `key swap <profile> <a> <b>` | |
 | `presets [--kind key\|knob\|template] [--category C] [words…]` · `apps [query]` | look things up |
 | `validate [file]` · `sync [--no-wait]` · `show <profile>` (switch the pad now) | |
-| `settings [get]` · `settings set key=value…` | brightness, fastSpinMs, knobTapMs, fallbackProfile, autoMeeting, meetingUrls, meetingDefault, bootAnimation, screenDimSec, screenSleepSec, screenSaver, screenOffSec, ledSleep (`settings --help` lists types and ranges) |
+| `settings [get]` · `settings set key=value…` | brightness, fastSpinMs, knobTapMs, doubleTapMs, fallbackProfile, autoMeeting, meetingUrls, meetingDefault, bootAnimation, screenDimSec, screenSleepSec, screenSaver, screenOffSec, ledSleep (`settings --help` lists types and ranges) |
 | `export [ids…] [-o file]` · `import <file\|-> [--replace]` · `undo` | |
 | `raw <method> ['<params json>']` | any §9 method |
 | `mcp` | MCP server on stdio |
@@ -106,7 +112,7 @@ Exit codes: `0` ok, `1` error (not found, validation, app unreachable), `2` usag
 delete` (forward delete), `left right up down home end pageup pagedown`, ``- = [ ] \ ; ' ` , . /``. Spec names
 (`LEFT_BRACKET`, `FOUR`) work too. Unknown names are rejected with the valid list.
 
-**Action specs** (`--tap`, `--left/--right/--press`, `--hold-*`, MCP action strings): `cmd+z` or `keys:cmd+z`,
+**Action specs** (`--tap`, `--left/--right/--press`, `--hold-*`, `--double`, `--double-press`, MCP action strings): `cmd+z` or `keys:cmd+z`,
 `media:volume_up`, `text:hello`, `open:<bundleID|App>`, `url:https://…`, `shell:<cmd>`, `shortcut:<name>`,
 `applescript:<src>`, `host:mic_toggle`, `profile:next|prev|<id>`, `shuttle:1|-1|0`, `none`, or raw Action JSON.
 

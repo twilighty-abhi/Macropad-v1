@@ -21,9 +21,10 @@ Picking a profile by hand (hold the knob, turn, release) always works, even whil
 | Tap | one action | |
 | Hold + turn | name + left action + right action | Hold the key and turn the knob to scrub. With a hold set, the tap fires on release, and only if the knob wasn't turned |
 | Confirm | on/off | Needs a double tap within 1 s |
+| Double click | one action + toast (≤10) | Two taps within `settings.doubleTapMs` (default 300 ms) fire it instead of the tap. A single tap on such a key fires once that window has passed. Not together with confirm |
 | Live label | `mic`, `cam`, `speaker` or `clock` | The app keeps the label up to date and inverts it when muted or off |
 | Knob label | ≤7 characters | Top right of the header |
-| Knob | turn left/right, fast left/right, press | Fast actions fire when the knob spins faster than `settings.fastSpinMs` |
+| Knob | turn left/right, fast left/right, press, double press | Fast actions fire when the knob spins faster than `settings.fastSpinMs`. A double press works like a key's double click |
 | Profile name | ≤10 characters | OLED header |
 
 ## Actions
@@ -52,6 +53,7 @@ Key names, media codes and the full schema are in [spec/SPEC.md §2](../spec/SPE
     "brightness": 0.15,           // LED, 0..1
     "fastSpinMs": 35,             // knob detents closer than this count as a fast spin
     "knobTapMs": 450,             // a shorter knob press (without turning) is a tap
+    "doubleTapMs": 300,           // double-click window, first release to second press (150..800 ms)
     "fallbackProfile": "desktop",
     "autoMeeting": true,          // pin a meeting profile during calls
     "meetingUrls": {"meet.google.com": "meet", "zoom.us": "zoom-web", "app.zoom.us": "zoom-web"},
@@ -71,8 +73,14 @@ Key names, media codes and the full schema are in [spec/SPEC.md §2](../spec/SPE
       "apps": ["com.blackmagic-design.DaVinciResolve"],   // [] = by hand only
       "color": "#0028FF",
       "onEnter": {"type": "keys", "keys": ["SHIFT", "FOUR"]},
-      "knob": {"label": "JOG", "turn": {"left": ..., "right": ..., "fastLeft": ..., "fastRight": ...}, "press": ...},
-      "keys": [ /* exactly 6, B1..B6 */ ]
+      "knob": {"label": "JOG", "turn": {"left": ..., "right": ..., "fastLeft": ..., "fastRight": ...}, "press": ...,
+               "doublePress": null},          // optional double-press action
+      "keys": [ /* exactly 6, B1..B6, e.g.: */
+        {"label": "UNDO", "toast": "", "tap": {"type": "keys", "keys": ["CMD", "Z"]},
+         "hold": null, "confirm": false, "bind": null,
+         "double": {"type": "keys", "keys": ["CMD", "SHIFT", "Z"]},   // optional double-click action (null = none)
+         "doubleToast": "REDO"}                                        // ≤10; "" = "<LABEL> X2"
+      ]
     }
   ]
 }

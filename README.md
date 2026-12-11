@@ -23,6 +23,7 @@ CUTPAD is a Seeed XIAO RP2040 running CircuitPython, wired to six mechanical swi
 **The pad**
 - 6 keys in a 3×2 grid, each with a label on the OLED, an optional "toast" when it fires, and an optional **hold + turn** scrub (hold a key, turn the knob: walk undo history, nudge clips, switch tabs).
 - A knob with separate slow and fast-spin actions and a press action. **Hold the knob and turn** to pick any profile.
+- Keys and the knob can have a **double-click** action (tap for UNDO, double-click for REDO), with an adjustable double-click speed.
 - Keys can need a **double tap** (for LEAVE, QUIT and the like), show **live labels** (mic, camera, speaker mute, clock), and fire key chords, media keys, typed text, J/K/L shuttle, profile switches or multi-step macros.
 - Profiles live on the pad, so it keeps working when the app isn't running. The NeoPixel shows each profile's colour.
 - A boot animation, and **screen care** against OLED burn-in: the screen dims, runs a screensaver (snake, pong, game of life, matrix rain, fireworks and more, or cycle through them) and turns off when idle, and sleeps with your Mac's display.
@@ -123,7 +124,7 @@ claude mcp add cutpad -- cutpad mcp     # Claude Code; other MCP clients run `cu
 ## Using the pad
 
 - **Knob:** turn for the profile's knob action (spin fast for the coarse version), tap for its press action, **hold + turn** to choose a profile and release to confirm.
-- **Keys:** tap for the action shown on the OLED. If the screen shows a scrub name while you hold a key, **hold + turn** the knob for it. Keys marked confirm (like LEAVE) need a double tap.
+- **Keys:** tap for the action shown on the OLED. If the screen shows a scrub name while you hold a key, **hold + turn** the knob for it. Keys marked confirm (like LEAVE) need a double tap. Keys with a double-click action fire it on two quick taps; a single tap on them fires a moment later.
 - A `*` in the header means CutPad.app is connected. Without the app, profiles still work but don't switch automatically, and Mac-side actions show `NO APP`.
 
 ## Default profiles

@@ -35,8 +35,10 @@ struct KeyEdit {
     var hold: HoldEdit? = nil
     var confirm: Bool? = nil
     var bind: String?? = nil      // .some(nil) = clear
+    var double: JSON?? = nil      // double-click action; .some(nil) = remove
+    var doubleToast: String? = nil
 
-    var hasStructural: Bool { hold != nil || confirm != nil || bind != nil }
+    var hasStructural: Bool { hold != nil || confirm != nil || bind != nil || double != nil || doubleToast != nil }
 }
 
 struct KnobEdit {
@@ -49,8 +51,9 @@ struct KnobEdit {
     var fastLeft: JSON?? = nil    // .some(.null) clears
     var fastRight: JSON?? = nil
     var press: JSON? = nil
+    var doublePress: JSON?? = nil // double-press action; .some(nil) = remove
 
-    var hasParts: Bool { left != nil || right != nil || fastLeft != nil || fastRight != nil || press != nil }
+    var hasParts: Bool { left != nil || right != nil || fastLeft != nil || fastRight != nil || press != nil || doublePress != nil }
 }
 
 final class Ops {
@@ -107,7 +110,13 @@ final class Ops {
         return p
     }
 
-    private func applyStructural(_ key: inout JSON, _ e: KeyEdit) {
+    /// A double action of type none means "no double action": store null so single taps stay instant.
+    static func doubleAction(_ a: JSON?) -> JSON? {
+        guard let a, !a.isNull, a["type"]?.string != "none" else { return nil }
+        return a
+    }
+
+    private func applyStructural(_ key: inout JSON, _ e: KeyEdit) throws {
         switch e.hold {
         case .remove?: key["hold"] = .null
         case let .set(name, left, right)?:
@@ -120,6 +129,15 @@ final class Ops {
         }
         if let c = e.confirm { key["confirm"] = JSON(c) }
         if let b = e.bind { key["bind"] = b.map { JSON.string($0) } ?? .null }
+        if let d = e.double {
+            key["double"] = d ?? .null
+            if d == nil { key["doubleToast"] = "" }
+        }
+        if let t = e.doubleToast { key["doubleToast"] = JSON(t.uppercased()) }
+        if let d = key["double"], !d.isNull, key["confirm"]?.bool == true {
+            throw UsageError(message: "this key needs a double tap to confirm, so it can't also have a double-click action: "
+                             + "drop the confirm (--no-confirm / confirm:false) or the double action (--no-double)")
+        }
     }
 
     /// Applies a key edit; returns the new Key JSON.
@@ -138,15 +156,15 @@ final class Ops {
         } else if let tap = e.tap {
             let current = try getSlot(e.profile, e.slot)
             var key: JSON = .object([("label", ""), ("toast", ""), ("tap", tap), ("hold", .null),
-                                     ("confirm", false), ("bind", .null)])
+                                     ("confirm", false), ("bind", .null), ("double", .null), ("doubleToast", "")])
             if current["tap"] == tap {   // same action: keep its label, toast and extras
                 key = current
             }
-            applyStructural(&key, e)
+            try applyStructural(&key, e)
             return try call("slots.set", setParams(e.profile, e.slot, [("key", key)] + labelParams(e.label, e.toast)))
         } else if e.hasStructural {
             var key = try getSlot(e.profile, e.slot)
-            applyStructural(&key, e)
+            try applyStructural(&key, e)
             return try call("slots.set", setParams(e.profile, e.slot, [("key", key)] + labelParams(e.label, e.toast)))
         } else if e.label != nil || e.toast != nil {
             return try call("slots.set", setParams(e.profile, e.slot, labelParams(e.label, e.toast)))
@@ -155,7 +173,7 @@ final class Ops {
         }
         if e.hasStructural {
             if result.isNull || result["tap"] == nil { result = try getSlot(e.profile, e.slot) }
-            applyStructural(&result, e)
+            try applyStructural(&result, e)
             result = try call("slots.set", setParams(e.profile, e.slot, [("key", result)]))
         }
         return result
@@ -198,6 +216,7 @@ final class Ops {
         if let fr = e.fastRight { turn["fastRight"] = fr ?? .null }
         knob["turn"] = turn
         if let p = e.press { knob["press"] = p }
+        if let d = e.doublePress { knob["doublePress"] = d ?? .null }
     }
 
     // MARK: Files
@@ -222,9 +241,10 @@ final class Ops {
 enum Settings {
     static let screenSavers = ["snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks", "cycle", "off"]
     static let bools: Set<String> = ["autoMeeting", "bootAnimation", "ledSleep"]
-    /// Integer settings and their allowed ranges (seconds for the screen timers, 0 = never).
+    /// Integer settings and their allowed ranges (seconds for the screen timers, 0 = never; ms for doubleTapMs).
     static let ints: [String: ClosedRange<Int>] = [
         "screenDimSec": 0...3600, "screenSleepSec": 0...7200, "screenOffSec": 0...86400,
+        "doubleTapMs": 150...800,
     ]
 
     /// Parse one `key=value` argument from the CLI.
@@ -252,10 +272,11 @@ enum Settings {
             }
         }
         if let range = ints[key] {
+            let unit = key.hasSuffix("Ms") ? "milliseconds" : "seconds (0 = never)"
             let n = v.int ?? v.string.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
-            guard let n else { throw UsageError(message: "\(key) must be a whole number of seconds (0 = never), got '\(v.text)'") }
+            guard let n else { throw UsageError(message: "\(key) must be a whole number of \(unit), got '\(v.text)'") }
             guard range.contains(n) else {
-                throw UsageError(message: "\(key) must be \(range.lowerBound)-\(range.upperBound) seconds (0 = never), got \(n)")
+                throw UsageError(message: "\(key) must be \(range.lowerBound)-\(range.upperBound) \(unit), got \(n)")
             }
             return JSON(n)
         }

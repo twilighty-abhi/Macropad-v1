@@ -127,7 +127,7 @@ enum Commands {
 
         Command(path: ["profile", "show"], usage: "profile show <id>",
                 summary: "Show a profile as the pad's 3×2 grid, with every key's action.",
-                details: "Marks under a label: ~NAME hold+turn scrub, x2 double tap to fire, @bind live label.\n\n"
+                details: "Marks under a label: ~NAME hold+turn scrub, x2 double tap to fire (confirm), +x2 double-click action, @bind live label.\n\n"
                     + "Example:\n  cutpad profile show desktop\n  cutpad profile show desktop --json > desktop.json",
                 minPos: 1, maxPos: 1) { a, c in
             let r = try c.call("profiles.get", .object([("id", JSON(a.pos[0]))]))
@@ -219,12 +219,15 @@ enum Commands {
         },
 
         Command(path: ["key", "set"],
-                usage: "key set <profile> <1-6|knob> [--preset ID | --shortcut KEYS | --media NAME | --text T | --open-app APP | --open-url URL | --shell CMD | --run-shortcut NAME | --applescript SRC | --go PROFILE | --tap SPEC | --json KEY_JSON] [--label L] [--toast T] [--hold-name N --hold-left SPEC --hold-right SPEC | --no-hold] [--confirm|--no-confirm] [--bind mic|cam|speaker|clock|none]",
+                usage: "key set <profile> <1-6|knob> [--preset ID | --shortcut KEYS | --media NAME | --text T | --open-app APP | --open-url URL | --shell CMD | --run-shortcut NAME | --applescript SRC | --go PROFILE | --tap SPEC | --json KEY_JSON] [--label L] [--toast T] [--hold-name N --hold-left SPEC --hold-right SPEC | --no-hold] [--confirm|--no-confirm] [--double SPEC [--double-toast T] | --no-double] [--bind mic|cam|speaker|clock|none]",
                 summary: "Set what a key does. Slots are 1-6 in a 3×2 grid (1 2 3 / 4 5 6), or knob (see `cutpad knob set`).",
                 details: """
                     Give at most one action source. Without --label the app suggests a label and toast.
                     Labels are ≤6 chars, toasts ≤10, uppercase ASCII (lowercase is uppercased for you).
                     --hold-* adds a scrub: hold the key and turn the knob. --confirm needs a double tap.
+                    --double adds a double-click action: two taps within doubleTapMs (default 300 ms) fire it
+                    instead of the tap; a single tap then fires after that window. --double-toast sets its
+                    toast (default "<LABEL> X2"). Not with --confirm, which already uses the double tap.
                     --bind makes the label live: mic, cam, speaker (mute state) or clock.
 
                     \(Keys.validNamesHelp)
@@ -241,11 +244,14 @@ enum Commands {
                       cutpad key set desktop 4 --shell "pmset displaysleepnow" --label SLEEP
                       cutpad key set resolve-edit 1 --shortcut "cmd+shift+[" --hold-name EDITS --hold-left up --hold-right down
                       cutpad key set meet 6 --preset meet.leave --confirm
+                      cutpad key set code 5 --shortcut cmd+z --label UNDO --double cmd+shift+z --double-toast REDO
+                      cutpad key set code 5 --no-double
                     """,
                 values: ["preset", "shortcut", "keys", "media", "text", "open-app", "open-url", "shell", "run-shortcut",
                          "applescript", "go", "tap", "key-json", "label", "toast", "hold-name", "hold-left", "hold-right", "bind",
-                         "left", "right", "fast-left", "fast-right", "press"],
-                flags: ["no-hold", "confirm", "no-confirm", "no-fast"], acceptsJSONValue: true, minPos: 2, maxPos: 2) { a, c in
+                         "left", "right", "fast-left", "fast-right", "press", "double", "double-toast", "double-press"],
+                flags: ["no-hold", "confirm", "no-confirm", "no-fast", "no-double", "no-double-press"],
+                acceptsJSONValue: true, minPos: 2, maxPos: 2) { a, c in
             let slot = try Slot.parse(a.pos[1])
             if slot == "knob" { try runKnobSet(a, c, profile: a.pos[0]); return }
             var e = KeyEdit(profile: a.pos[0], slot: slot)
@@ -275,22 +281,31 @@ enum Commands {
             }
             if a.has("confirm") { e.confirm = true }
             if a.has("no-confirm") { e.confirm = false }
+            if a.has("no-double") { e.double = .some(nil) }
+            if let s = a.value("double") {
+                if a.has("no-double") { throw UsageError(message: "give --double or --no-double, not both") }
+                e.double = .some(Ops.doubleAction(try c.ops.parseAction(s)))
+            }
+            e.doubleToast = a.value("double-toast")
             if let b = a.value("bind") {
                 guard ["mic", "cam", "speaker", "clock", "none"].contains(b) else { throw UsageError(message: "--bind must be mic, cam, speaker, clock or none") }
                 e.bind = .some(b == "none" ? nil : b)
             }
-            if ["left", "right", "fast-left", "fast-right", "press"].contains(where: { a.value($0) != nil }) || a.has("no-fast") {
-                throw UsageError(message: "--left/--right/--press are knob options: use slot 'knob'")
+            if ["left", "right", "fast-left", "fast-right", "press", "double-press"].contains(where: { a.value($0) != nil })
+                || a.has("no-fast") || a.has("no-double-press") {
+                throw UsageError(message: "--left/--right/--press/--double-press are knob options: use slot 'knob'")
             }
             let r = try c.ops.setKey(e)
             c.emit(r, Render.key(r, slot: a.pos[1]))
         },
 
         Command(path: ["knob", "set"],
-                usage: "knob set <profile> [--preset knob.ID | --json KNOB_JSON] [--label L] [--left SPEC] [--right SPEC] [--fast-left SPEC] [--fast-right SPEC] [--no-fast] [--press SPEC]",
-                summary: "Set the knob: turn left/right (and fast spin), press, and its ≤7-char label.",
+                usage: "knob set <profile> [--preset knob.ID | --json KNOB_JSON] [--label L] [--left SPEC] [--right SPEC] [--fast-left SPEC] [--fast-right SPEC] [--no-fast] [--press SPEC] [--double-press SPEC | --no-double-press]",
+                summary: "Set the knob: turn left/right (and fast spin), press, double-press, and its ≤7-char label.",
                 details: """
                     Knob presets: cutpad presets --kind knob (knob.volume, knob.scroll, knob.tabs, knob.zoom, …).
+                    --double-press fires on two presses within doubleTapMs (default 300 ms); a single press
+                    then fires after that window. Hold the knob + turn still picks a profile.
 
                     \(ActionSpec.help)
 
@@ -298,9 +313,11 @@ enum Commands {
                       cutpad knob set desktop --preset knob.volume
                       cutpad knob set figma --label ZOOM --left "cmd+-" --right "cmd+=" --press "shift+1"
                       cutpad knob set browser --left "media:volume_down" --right "media:volume_up" --label VOL
+                      cutpad knob set desktop --press media:play_pause --double-press media:next
                     """,
-                values: ["preset", "key-json", "label", "left", "right", "fast-left", "fast-right", "press"],
-                flags: ["no-fast"], acceptsJSONValue: true, minPos: 1, maxPos: 1) { a, c in
+                values: ["preset", "key-json", "label", "left", "right", "fast-left", "fast-right", "press", "double-press",
+                         "double", "double-toast"],
+                flags: ["no-fast", "no-double-press", "no-double"], acceptsJSONValue: true, minPos: 1, maxPos: 1) { a, c in
             try runKnobSet(a, c, profile: a.pos[0])
         },
 
@@ -384,6 +401,7 @@ enum Commands {
                       brightness       LED brightness 0-1
                       fastSpinMs       knob detents closer than this count as a fast spin
                       knobTapMs        knob press shorter than this is a tap
+                      doubleTapMs      double-click window in ms, first release to second press (150-800, default 300)
                       fallbackProfile  profile used when no app matches
                       autoMeeting      pin the meeting profile during calls (true/false)
                       meetingUrls      {"host": "profile"} for browser meetings
@@ -404,6 +422,7 @@ enum Commands {
                       cutpad settings set brightness=0.3 autoMeeting=false
                       cutpad settings set screenSleepSec=300 screenSaver=stars
                       cutpad settings set screenDimSec=0 screenSleepSec=0 bootAnimation=false
+                      cutpad settings set doubleTapMs=250
                       cutpad settings set 'meetingUrls={"meet.google.com":"meet","teams.microsoft.com":"meet"}'
                     """, maxPos: -1) { a, c in
             let sub = a.pos.first ?? "get"
@@ -496,8 +515,16 @@ enum Commands {
         if let s = a.value("fast-left") { e.fastLeft = .some(try c.ops.parseAction(s)) }
         if let s = a.value("fast-right") { e.fastRight = .some(try c.ops.parseAction(s)) }
         e.press = try a.value("press").map { try c.ops.parseAction($0) }
+        if a.has("no-double-press") { e.doublePress = .some(nil) }
+        if let s = a.value("double-press") {
+            if a.has("no-double-press") { throw UsageError(message: "give --double-press or --no-double-press, not both") }
+            e.doublePress = .some(Ops.doubleAction(try c.ops.parseAction(s)))
+        }
+        if a.value("double") != nil || a.has("no-double") || a.value("double-toast") != nil {
+            throw UsageError(message: "for the knob use --double-press SPEC / --no-double-press (the knob has no toast)")
+        }
         if a.value("toast") != nil || a.value("hold-name") != nil || a.has("confirm") || a.value("bind") != nil {
-            throw UsageError(message: "the knob has no toast, hold, confirm or bind; use --label, --left, --right, --press")
+            throw UsageError(message: "the knob has no toast, hold, confirm or bind; use --label, --left, --right, --press, --double-press")
         }
         if let tap = a.value("shortcut") ?? a.value("tap") ?? a.value("media") {
             _ = tap

@@ -147,7 +147,7 @@ enum ActionSpec {
     static let none: JSON = .object([("type", "none")])
 
     static let help = """
-        Action specs (knob turns, hold scrubs, --tap):
+        Action specs (knob turns, hold scrubs, --tap, --double, --double-press):
           cmd+shift+4 | keys:cmd+z      key chord          media:volume_up      media key
           text:hello                    type text          open:<bundleID|App>  open an app
           url:https://…                 open a URL         shell:<command>      run in /bin/zsh -lc

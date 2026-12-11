@@ -35,6 +35,7 @@ enum Render {
         var m: [String] = []
         if let h = k["hold"], !h.isNull { m.append("~" + (h["name"]?.string ?? "HOLD")) }
         if k["confirm"]?.bool == true { m.append("x2") }
+        if let d = k["double"], !d.isNull { m.append("+x2") }
         if let b = k["bind"]?.string { m.append("@" + b) }
         return m.joined(separator: " ")
     }
@@ -75,6 +76,10 @@ enum Render {
                 what += "   hold+turn \(h["name"]?.string ?? ""): \(ActionSpec.describe(h["left"])) / \(ActionSpec.describe(h["right"]))"
             }
             if k["confirm"]?.bool == true { what += "   (double tap)" }
+            if let d = k["double"], !d.isNull {
+                let dt = k["doubleToast"]?.string ?? ""
+                what += "   x2: \(ActionSpec.describe(d))" + (dt.isEmpty ? "" : " (toast \(dt))")
+            }
             if let b = k["bind"]?.string { what += "   bind \(b)" }
             let toast = k["toast"]?.string ?? ""
             rows.append(["\(i + 1)", k["label"]?.string ?? "", toast, what])
@@ -83,6 +88,7 @@ enum Render {
         var kw = "turn \(ActionSpec.describe(t["left"])) / \(ActionSpec.describe(t["right"]))"
         if let fl = t["fastLeft"], !fl.isNull { kw += "   fast \(ActionSpec.describe(fl)) / \(ActionSpec.describe(t["fastRight"]))" }
         kw += "   press \(ActionSpec.describe(knob["press"]))"
+        if let d = knob["doublePress"], !d.isNull { kw += "   x2: \(ActionSpec.describe(d))" }
         rows.append(["knob", knob["label"]?.string ?? "", "", kw])
         out.append(table(["SLOT", "LABEL", "TOAST", "ACTION"], rows))
         return out.joined(separator: "\n")
@@ -94,6 +100,7 @@ enum Render {
             var s = "knob  \(k["label"]?.string ?? "")\n  turn:  \(ActionSpec.describe(t["left"])) / \(ActionSpec.describe(t["right"]))"
             if let fl = t["fastLeft"], !fl.isNull { s += "\n  fast:  \(ActionSpec.describe(fl)) / \(ActionSpec.describe(t["fastRight"]))" }
             s += "\n  press: \(ActionSpec.describe(k["press"]))"
+            if let d = k["doublePress"], !d.isNull { s += "\n  x2:    \(ActionSpec.describe(d))  (double press)" }
             return s
         }
         var s = "key \(slot)  \(k["label"]?.string ?? "")"
@@ -103,6 +110,10 @@ enum Render {
             s += "\n  hold+turn \(h["name"]?.string ?? ""): \(ActionSpec.describe(h["left"])) / \(ActionSpec.describe(h["right"]))"
         }
         if k["confirm"]?.bool == true { s += "\n  confirm: double tap" }
+        if let d = k["double"], !d.isNull {
+            let dt = k["doubleToast"]?.string ?? ""
+            s += "\n  x2:   \(ActionSpec.describe(d))  (double click\(dt.isEmpty ? "" : ", toast \(dt)"))"
+        }
         if let b = k["bind"]?.string { s += "\n  bind: \(b)" }
         return s
     }

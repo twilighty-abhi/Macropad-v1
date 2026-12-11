@@ -197,7 +197,7 @@ final class MCPServer {
                 return (Render.profilesTable(r), .object([("profiles", r)]))
             },
             Tool(name: "cutpad_get_profile", title: "Get profile",
-                 description: "Full profile JSON (spec §2: id, name, apps, color, onEnter, knob{label,turn{left,right,fastLeft,fastRight},press}, keys[6]{label,toast,tap,hold,confirm,bind}) plus a text grid of the pad. Keys are slots 1-6, row-major 1 2 3 / 4 5 6.",
+                 description: "Full profile JSON (spec §2: id, name, apps, color, onEnter, knob{label,turn{left,right,fastLeft,fastRight},press,doublePress}, keys[6]{label,toast,tap,hold,confirm,bind,double,doubleToast}) plus a text grid of the pad. Keys are slots 1-6, row-major 1 2 3 / 4 5 6.",
                  schema: S.schema([("id", profileArg)], required: ["id"]), readOnly: true) { a in
                 let r = try self.ops.call("profiles.get", .object([("id", JSON(try self.req(a, "id")))]))
                 return (Render.profile(r), r)
@@ -253,7 +253,7 @@ final class MCPServer {
             },
             Tool(name: "cutpad_set_key", title: "Set key",
                  description: """
-                    Set what key 1-6 does (row-major grid: 1 2 3 / 4 5 6). Give exactly one action source: preset, shortcut, media, text, open_app, open_url, shell, action or key_json; or only label/toast/hold/confirm/bind to adjust the current key. Without a label the app suggests one. Labels ≤6 chars, toasts ≤10, uppercase ASCII. hold = hold the key and turn the knob to scrub. Shortcut key names: cmd opt shift ctrl, a-z, 0-9, f1-f12, enter esc backspace delete tab space, left right up down home end pageup pagedown, - = [ ] \\ ; ' ` , . /. Returns the new Key JSON.
+                    Set what key 1-6 does (row-major grid: 1 2 3 / 4 5 6). Give exactly one action source: preset, shortcut, media, text, open_app, open_url, shell, action or key_json; or only label/toast/hold/confirm/bind/double/doubleToast to adjust the current key. Without a label the app suggests one. Labels ≤6 chars, toasts ≤10, uppercase ASCII. hold = hold the key and turn the knob to scrub. double = a second action fired by a double click (two taps within settings.doubleTapMs, default 300 ms); a single tap on such a key fires after that window. double and confirm can't be combined. Shortcut key names: cmd opt shift ctrl, a-z, 0-9, f1-f12, enter esc backspace delete tab space, left right up down home end pageup pagedown, - = [ ] \\ ; ' ` , . /. Returns the new Key JSON.
                     """,
                  schema: S.schema([
                     ("profile", profileArg),
@@ -266,7 +266,7 @@ final class MCPServer {
                     ("open_url", S.s("URL to open.")),
                     ("shell", S.s("Shell command run by the Mac app with /bin/zsh -lc.")),
                     ("action", S.s(MCPServer.actionDoc)),
-                    ("key_json", S.o("Full Key JSON {label,toast,tap,hold,confirm,bind} (spec §2).")),
+                    ("key_json", S.o("Full Key JSON {label,toast,tap,hold,confirm,bind,double,doubleToast} (spec §2).")),
                     ("label", S.s("Grid label, ≤6 chars.")),
                     ("toast", S.s("Text shown big when fired, ≤10 chars.")),
                     ("hold", .object([("type", "object"), ("description", JSON("Hold+turn scrub. left/right: " + MCPServer.actionDoc)),
@@ -275,6 +275,8 @@ final class MCPServer {
                                                               ("right", S.s("Action when turned right."))]))])),
                     ("remove_hold", S.b("Remove the key's hold scrub.")),
                     ("confirm", S.b("Require a double tap within 1 s (for destructive keys like LEAVE).")),
+                    ("double", S.s("Double-click action (action spec, e.g. \"cmd+shift+z\"); \"none\" or null removes it.")),
+                    ("doubleToast", S.s("Toast for the double-click action, ≤10 chars (empty = \"<LABEL> X2\").")),
                     ("bind", S.e("Live label source; none clears.", ["mic", "cam", "speaker", "clock", "none"])),
                  ], required: ["profile", "slot"])) { a in
                 let slot = try Slot.parse(a["slot"] ?? .null)
@@ -300,20 +302,25 @@ final class MCPServer {
                     e.hold = .set(name: try self.str(h, "name"), left: try self.action(h, "left"), right: try self.action(h, "right"))
                 }
                 e.confirm = a["confirm"]?.bool
+                if let v = a["double"] {
+                    e.double = .some(v.isNull ? nil : Ops.doubleAction(try self.action(a, "double")))
+                }
+                e.doubleToast = try self.str(a, "doubleToast") ?? self.str(a, "double_toast")
                 if let b = try self.str(a, "bind") { e.bind = .some(b == "none" ? nil : b) }
                 let r = try self.ops.setKey(e)
                 return (Render.key(r, slot: slot.text), r)
             },
             Tool(name: "cutpad_set_knob", title: "Set knob",
-                 description: "Set a profile's knob: a knob preset (cutpad_search_presets kind=knob, e.g. knob.volume, knob.scroll, knob.zoom, knob.tabs), full knob_json, or individual parts. Turn actions fire once per detent; fast_left/fast_right fire when spun fast (null = same as normal). Label ≤7 chars. Action parts: " + MCPServer.actionDoc,
+                 description: "Set a profile's knob: a knob preset (cutpad_search_presets kind=knob, e.g. knob.volume, knob.scroll, knob.zoom, knob.tabs), full knob_json, or individual parts. Turn actions fire once per detent; fast_left/fast_right fire when spun fast (null = same as normal). doublePress fires on two presses within settings.doubleTapMs (a single press then waits that long). Label ≤7 chars. Action parts: " + MCPServer.actionDoc,
                  schema: S.schema([
                     ("profile", profileArg),
                     ("preset", S.s("Knob preset id, e.g. knob.volume.")),
-                    ("knob_json", S.o("Full Knob JSON {label, turn{left,right,fastLeft,fastRight}, press}.")),
+                    ("knob_json", S.o("Full Knob JSON {label, turn{left,right,fastLeft,fastRight}, press, doublePress}.")),
                     ("label", S.s("Knob label, ≤7 chars, e.g. VOLUME.")),
                     ("left", S.s("Turn left action.")), ("right", S.s("Turn right action.")),
                     ("fast_left", S.s("Fast spin left action, or \"none\" to clear.")), ("fast_right", S.s("Fast spin right action, or \"none\" to clear.")),
                     ("press", S.s("Knob tap action.")),
+                    ("doublePress", S.s("Knob double-press action; \"none\" or null removes it.")),
                  ], required: ["profile"])) { a in
                 var e = KnobEdit(profile: try self.req(a, "profile"))
                 e.preset = try self.str(a, "preset")
@@ -327,6 +334,9 @@ final class MCPServer {
                 }
                 e.fastLeft = try fast("fast_left"); e.fastRight = try fast("fast_right")
                 e.press = try self.action(a, "press")
+                for k in ["doublePress", "double_press"] where a[k] != nil {
+                    e.doublePress = .some(a[k]!.isNull ? nil : Ops.doubleAction(try self.action(a, k)))
+                }
                 let r = try self.ops.setKnob(e)
                 return (Render.key(r, slot: "knob"), r)
             },
@@ -401,13 +411,13 @@ final class MCPServer {
                 return (r["undone"]?.bool == true ? "Undone." : "Nothing to undo.", r)
             },
             Tool(name: "cutpad_get_settings", title: "Get settings",
-                 description: "Global settings: brightness (0-1), fastSpinMs, knobTapMs, fallbackProfile, autoMeeting, meetingUrls {host: profile}, meetingDefault, and the OLED screen: bootAnimation (bool), screenDimSec, screenSleepSec, screenOffSec (idle seconds, 0 = never), screenSaver (snake|bounce|stars|life|matrix|pong|lines|fireworks|cycle|off), ledSleep (bool).",
+                 description: "Global settings: brightness (0-1), fastSpinMs, knobTapMs, doubleTapMs (double-click window, ms), fallbackProfile, autoMeeting, meetingUrls {host: profile}, meetingDefault, and the OLED screen: bootAnimation (bool), screenDimSec, screenSleepSec, screenOffSec (idle seconds, 0 = never), screenSaver (snake|bounce|stars|life|matrix|pong|lines|fireworks|cycle|off), ledSleep (bool).",
                  schema: S.schema([]), readOnly: true) { _ in
                 let r = try self.ops.call("settings.get")
                 return ("", r)
             },
             Tool(name: "cutpad_set_settings", title: "Change settings",
-                 description: "Change global settings; pass only the fields to change. Screen: screenDimSec 0-3600, screenSleepSec 0-7200, screenOffSec 0-86400 (idle seconds, 0 = never; keep dim <= sleep <= off), screenSaver snake|bounce|stars|life|matrix|pong|lines|fireworks|cycle|off, bootAnimation and ledSleep true/false.",
+                 description: "Change global settings; pass only the fields to change. doubleTapMs 150-800 (double-click window in ms, default 300). Screen: screenDimSec 0-3600, screenSleepSec 0-7200, screenOffSec 0-86400 (idle seconds, 0 = never; keep dim <= sleep <= off), screenSaver snake|bounce|stars|life|matrix|pong|lines|fireworks|cycle|off, bootAnimation and ledSleep true/false.",
                  schema: S.schema([("settings", S.o("Partial settings object, e.g. {\"brightness\":0.3} or {\"screenSleepSec\":300,\"screenSaver\":\"stars\"}."))], required: ["settings"])) { a in
                 guard let s = try self.obj(a, "settings") else { throw UsageError(message: "missing required argument 'settings'") }
                 let r = try self.ops.call("settings.set", .object([("settings", try Settings.normalize(s))]))
@@ -448,12 +458,16 @@ final class MCPServer {
           `apps` are bundle-ID prefixes; the pad switches to the profile when such an app is frontmost. `[]` = manual only.
           `settings.fallbackProfile` is used when no profile matches.
         - **Slots**: keys 1-6, row-major `1 2 3 / 4 5 6`, plus `knob`.
-        - **Key**: `{label ≤6, toast ≤10, tap: Action, hold: null|{name, left, right}, confirm: bool, bind: null|"mic"|"cam"|"speaker"|"clock"}`.
+        - **Key**: `{label ≤6, toast ≤10, tap: Action, hold: null|{name, left, right}, confirm: bool, bind: null|"mic"|"cam"|"speaker"|"clock", double: null|Action, doubleToast ≤10}`.
           With `hold`, holding the key and turning the knob scrubs (tap then fires on release). `confirm` needs a double tap.
+          `double` is a double-click action: two taps within `settings.doubleTapMs` fire it (toast `doubleToast`, empty = "<LABEL> X2");
+          a single tap on such a key fires after that window. `double` and `confirm` can't be combined.
           `bind` makes the label live (mic/cam/speaker mute state, clock).
-        - **Knob**: `{label ≤7, turn: {left, right, fastLeft|null, fastRight|null}, press: Action}`.
+        - **Knob**: `{label ≤7, turn: {left, right, fastLeft|null, fastRight|null}, press: Action, doublePress: null|Action}`.
+          `doublePress` fires on a double press of the knob (a single press then waits `doubleTapMs`).
         - Text is uppercase ASCII on the OLED.
-        - **Settings** (cutpad_set_settings, global): brightness 0-1, fastSpinMs, knobTapMs, fallbackProfile, autoMeeting,
+        - **Settings** (cutpad_set_settings, global): brightness 0-1, fastSpinMs, knobTapMs, doubleTapMs (150-800, default 300:
+          double-click window from the first release to the second press), fallbackProfile, autoMeeting,
           meetingUrls {host: profile}, meetingDefault. Screen: `screenDimSec` (idle seconds before the OLED dims, default 30),
           `screenSleepSec` (before the screensaver starts, 120), `screenOffSec` (before the panel turns fully off, 1800);
           0 = never, keep dim <= sleep <= off. `screenSaver`: "snake" | "bounce" | "stars" | "life" | "matrix" | "pong" | "lines" | "fireworks" | "cycle" | "off". `bootAnimation` and

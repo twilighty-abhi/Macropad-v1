@@ -69,7 +69,8 @@ Shows whether the pad is connected, which profile it shows and the sync state, p
 
 - **Sidebar:** your profiles in pad order, with the apps each is bound to. Drag to reorder; **+** adds a profile.
 - **Pad:** a live picture of the pad and its OLED. Click a key or the knob to edit it. With "Press a key on the pad to select it in the editor" on (Settings › General), pressing a real key does the same.
-- **Inspector:** label (the editor shows how it fits on the OLED), what happens when pressed, and under **Advanced** the toast, double-tap confirm, hold + turn scrub and live label. **Test** runs the action on your Mac.
+- **Inspector:** label (the editor shows how it fits on the OLED), what happens when pressed, and under **Advanced** the toast, double-tap confirm, hold + turn scrub and live label.
+- **Double-click:** a key can do a second thing when you tap it twice quickly (for example UNDO, and REDO on a double click), with its own toast. The knob can have a double press too. Only keys with a double-click action wait: a single tap on them fires once the double-click window has passed. Confirm and double-click can't be used on the same key. **Test** runs the action on your Mac.
 - **Knob:** pick a knob preset (jog, volume, scroll, tabs, zoom, ...) or set turn left, turn right, fast turns and press one by one.
 - **Library** (right panel): about 280 key actions, knob presets and profile templates, grouped by category and searchable. **Drag** an action onto a key or the knob, or double-click to put it on the selected slot. Actions for apps you don't have are marked.
 
@@ -101,14 +102,14 @@ Pad-side actions work without the app. Mac-side actions need CutPad running; oth
 |---|---|
 | General | Launch at login, auto-sync, press-a-key-to-select, open the Setup checklist |
 | Meetings | Switch to a meeting profile during calls, which profile for which call website, browser extension status |
-| Pad | LED brightness, fast-spin threshold, knob tap time, profile for apps without their own, and the screen (below) |
+| Pad | LED brightness, fast-spin threshold, knob tap time, double-click speed (150–800 ms, default 300), profile for apps without their own, and the screen (below) |
 | Device | Connection, firmware version, Reload Pad, Sync Now, import and export `.cutpad` files, the serial log, Restore Default Profiles |
 
 <p align="center"><img src="images/settings-pad.png" alt="Pad settings" width="560"></p>
 
 ### Screen
 
-OLEDs burn in where the same pixels stay lit for hours, so the pad rests its screen when you leave it alone. The **Screen** section of **Settings › Pad** sets:
+OLEDs burn in where the same pixels stay lit for hours, so the pad rests its screen when you leave it alone. The **Screen & Screensaver** page (main window sidebar › Settings; also the menu bar's **Screensaver** menu) sets:
 
 - **Boot animation:** the CutPad animation at power-up or reload (about 1.5 s). **Play** shows it on the pad now.
 - **Dim after** (default 30 s): the OLED drops to low contrast. Input wakes it and works as normal.
