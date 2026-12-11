@@ -31,6 +31,7 @@ CUTPAD is a Seeed XIAO RP2040 running CircuitPython, wired to six mechanical swi
 **CutPad.app (macOS 14+)**
 - Stream-Deck-style editor: pick a key on a picture of the pad, edit it, and **drag actions from a searchable library** of about 280 presets (media, system, apps, websites, meetings, editing apps and more).
 - Profiles follow the frontmost app (DaVinci Resolve, darktable, Figma, VS Code, Xcode, browsers and so on), with a fallback for everything else.
+- **Only the profiles you use**: switch each profile on or off for the pad, and the knob picker lists just the profiles for the app in front plus your manual ones.
 - **Apply to Pad**: edits collect on the Mac and go to the pad in one step when you click Apply to Pad (⌘S); automatic sending is optional. Import and export profiles as `.cutpad` files.
 - **Live mirroring**: the volume knob shows the real output level, MIC/CAM keys show the real mute and camera state.
 - Mac-side actions: open an app or URL, run a shell command, AppleScript or Shortcut, mute the mic, take a meeting screenshot.

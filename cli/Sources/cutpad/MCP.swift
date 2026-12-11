@@ -138,6 +138,15 @@ final class MCPServer {
         throw UsageError(message: "'\(k)' must be a string")
     }
     private func req(_ a: JSON, _ k: String) throws -> String { try str(a, k, required: true)! }
+    private func flag(_ a: JSON, _ k: String) throws -> Bool? {
+        guard let v = a[k], !v.isNull else { return nil }
+        if let b = v.bool { return b }
+        switch v.text.lowercased() {
+        case "true": return true
+        case "false": return false
+        default: throw UsageError(message: "'\(k)' must be true or false")
+        }
+    }
     private func obj(_ a: JSON, _ k: String) throws -> JSON? {
         guard let v = a[k], !v.isNull else { return nil }
         if v.object != nil { return v }
@@ -191,24 +200,33 @@ final class MCPServer {
                 return (Render.status(r), r)
             },
             Tool(name: "cutpad_list_profiles", title: "List profiles",
-                 description: "All profiles in pad order: id, name, apps (bundle-ID prefixes that auto-select it; empty = manual only), color, onPad.",
+                 description: "All profiles in pad order: id, name, apps (bundle-ID prefixes that auto-select it; empty = manual only), color, enabled (false = kept on the Mac only, not on the pad), picker (auto|always|app|never: when it shows in the knob hold+turn picker), onPad (the pad's copy matches).",
                  schema: S.schema([]), readOnly: true) { _ in
                 let r = try self.ops.call("profiles.list")
-                return (Render.profilesTable(r), .object([("profiles", r)]))
+                // Fill in the omitted-when-default fields so agents always see them.
+                let full: JSON = .array((r.array ?? []).map { p in
+                    var p = p
+                    p["enabled"] = JSON(ProfileFlags.enabled(p))
+                    p["picker"] = JSON(ProfileFlags.picker(p))
+                    return p
+                })
+                return (Render.profilesTable(r), .object([("profiles", full)]))
             },
             Tool(name: "cutpad_get_profile", title: "Get profile",
-                 description: "Full profile JSON (spec §2: id, name, apps, color, onEnter, knob{label,turn{left,right,fastLeft,fastRight},press,doublePress}, keys[6]{label,toast,tap,hold,confirm,bind,double,doubleToast}) plus a text grid of the pad. Keys are slots 1-6, row-major 1 2 3 / 4 5 6.",
+                 description: "Full profile JSON (spec §2: id, name, apps, color, enabled, picker, onEnter, knob{label,turn{left,right,fastLeft,fastRight},press,doublePress}, keys[6]{label,toast,tap,hold,confirm,bind,double,doubleToast}) plus a text grid of the pad. Keys are slots 1-6, row-major 1 2 3 / 4 5 6.",
                  schema: S.schema([("id", profileArg)], required: ["id"]), readOnly: true) { a in
-                let r = try self.ops.call("profiles.get", .object([("id", JSON(try self.req(a, "id")))]))
-                return (Render.profile(r), r)
+                var r = try self.ops.call("profiles.get", .object([("id", JSON(try self.req(a, "id")))]))
+                return (Render.profile(r), { r["enabled"] = JSON(ProfileFlags.enabled(r)); r["picker"] = JSON(ProfileFlags.picker(r)); return r }())
             },
             Tool(name: "cutpad_create_profile", title: "Create profile",
-                 description: "Create a profile. Name ≤10 chars (OLED header). apps: bundle IDs or installed app names that auto-select it. Start from a template (cutpad_search_presets kind=template, e.g. template.meeting) or copy an existing profile. Returns the new id.",
+                 description: "Create a profile. Name ≤10 chars (OLED header). apps: bundle IDs or installed app names that auto-select it. Start from a template (cutpad_search_presets kind=template, e.g. template.meeting) or copy an existing profile. enabled=false keeps it on the Mac only (not on the pad); picker sets when it shows in the knob picker. Returns the new id. Run cutpad_sync to apply.",
                  schema: S.schema([("name", S.s("Display name, ≤10 chars, e.g. \"FIGMA\".")),
                                    ("apps", S.arr("Bundle IDs (e.g. com.figma.Desktop) or app names; [] or omitted = manual only.")),
                                    ("template", S.s("Template id, e.g. template.generic-app, template.meeting, template.coding.")),
                                    ("copy_from", S.s("Profile id to copy keys and knob from.")),
-                                   ("id", S.s("Explicit id ([a-z0-9-], ≤24 chars). Derived from name if omitted."))],
+                                   ("id", S.s("Explicit id ([a-z0-9-], ≤24 chars). Derived from name if omitted.")),
+                                   ("enabled", S.b("false = keep it on the Mac only, not sent to the pad. Default true.")),
+                                   ("picker", S.e(MCPServer.pickerDoc, ProfileFlags.pickers))],
                                   required: ["name"])) { a in
                 var p: [(String, JSON)] = [("name", JSON(try self.req(a, "name").uppercased()))]
                 if let apps = a["apps"]?.array {
@@ -217,15 +235,37 @@ final class MCPServer {
                 if let t = try self.str(a, "template") { p.append(("template", JSON(t))) }
                 if let c = try self.str(a, "copy_from") { p.append(("copyFrom", JSON(c))) }
                 if let i = try self.str(a, "id") { p.append(("id", JSON(i))) }
+                let enabled = try self.flag(a, "enabled")
+                let picker = try self.str(a, "picker").map { try ProfileFlags.picker($0) }
+                if let e = enabled { p.append(("enabled", JSON(e))) }
+                if let pk = picker { p.append(("picker", JSON(pk))) }
                 let r = try self.ops.call("profiles.create", .object(p))
-                return ("Created profile \(r["id"]?.text ?? "?").", r)
+                let id = r["id"]?.string ?? "?"
+                try Ops.ensureCreateFlags(self.ops, id: id, enabled: enabled, picker: picker)
+                return ("Created profile \(id)." + (enabled == false ? " Disabled: not on the pad until enabled." : ""), r)
             },
-            Tool(name: "cutpad_update_profile", title: "Replace profile",
-                 description: "Create or replace a whole profile from full Profile JSON (spec §2; matched by profile.id; exactly 6 keys). Get it with cutpad_get_profile, edit, send back. Validated; returns warnings. Prefer cutpad_set_key/cutpad_set_knob for single slots.",
-                 schema: S.schema([("profile", S.o("Complete Profile JSON object."))], required: ["profile"])) { a in
-                guard let prof = try self.obj(a, "profile") else { throw UsageError(message: "missing required argument 'profile'") }
-                let r = try self.ops.call("profiles.put", .object([("profile", prof)]))
-                return ("Saved \(r["id"]?.text ?? "profile")." + Commands.warnings(r), r)
+            Tool(name: "cutpad_update_profile", title: "Update profile",
+                 description: "Either turn a profile on/off for the pad and set its knob-picker mode (give id plus enabled and/or picker), or create/replace a whole profile from full Profile JSON (give profile; spec §2; matched by profile.id; exactly 6 keys; enabled/picker override its fields). Disabled profiles stay on the Mac but are not sent to the pad; the fallback profile must stay enabled. Validated; returns warnings. Prefer cutpad_set_key/cutpad_set_knob for single slots. Run cutpad_sync after edits to apply them to the pad.",
+                 schema: S.schema([("id", S.s("Profile id to change enabled/picker on (when not sending a whole profile).")),
+                                   ("enabled", S.b("true = on the pad; false = kept on the Mac only, not sent to the pad.")),
+                                   ("picker", S.e(MCPServer.pickerDoc, ProfileFlags.pickers)),
+                                   ("profile", S.o("Complete Profile JSON object (to replace the whole profile)."))])) { a in
+                let enabled = try self.flag(a, "enabled")
+                let picker = try self.str(a, "picker").map { try ProfileFlags.picker($0) }
+                let r: JSON
+                if var prof = try self.obj(a, "profile") {
+                    try Ops.applyProfileFlags(&prof, enabled: enabled, picker: picker)
+                    r = try self.ops.call("profiles.put", .object([("profile", prof)]))
+                } else if let id = try self.str(a, "id") {
+                    guard enabled != nil || picker != nil else { throw UsageError(message: "give enabled and/or picker with id, or a whole profile") }
+                    r = try self.ops.setProfileFlags(id, enabled: enabled, picker: picker)
+                } else {
+                    throw UsageError(message: "give a whole 'profile', or 'id' with 'enabled' and/or 'picker'")
+                }
+                var msg = "Saved \(r["id"]?.text ?? "profile")."
+                if let e = enabled { msg += e ? " Enabled." : " Disabled: kept on the Mac, not on the pad." }
+                if let pk = picker { msg += " Knob picker: \(pk)." }
+                return (msg + " Run cutpad_sync to apply." + Commands.warnings(r), r)
             },
             Tool(name: "cutpad_delete_profile", title: "Delete profile",
                  description: "Delete a profile. Reversible with cutpad_undo.",
@@ -245,7 +285,7 @@ final class MCPServer {
                 return ("Profile is now \(r["id"]?.text ?? "?").", r)
             },
             Tool(name: "cutpad_move_profile", title: "Move profile",
-                 description: "Move a profile to a 0-based index in the list (the order the knob cycles through).",
+                 description: "Move a profile to a 0-based index in the list (the pad order, which the knob picker follows).",
                  schema: S.schema([("id", profileArg), ("index", S.i("0-based target index.", min: 0))], required: ["id", "index"])) { a in
                 guard let i = a["index"]?.int else { throw UsageError(message: "'index' must be an integer") }
                 let r = try self.ops.call("profiles.move", .object([("id", JSON(try self.req(a, "id"))), ("index", JSON(i))]))
@@ -411,13 +451,13 @@ final class MCPServer {
                 return (r["undone"]?.bool == true ? "Undone." : "Nothing to undo.", r)
             },
             Tool(name: "cutpad_get_settings", title: "Get settings",
-                 description: "Global settings: brightness (0-1), fastSpinMs, knobTapMs, doubleTapMs (double-click window, ms), fallbackProfile, autoMeeting, meetingUrls {host: profile}, meetingDefault, and the OLED screen: bootAnimation (bool), screenDimSec, screenSleepSec, screenOffSec (idle seconds, 0 = never), screenSaver (snake|bounce|stars|life|matrix|pong|lines|fireworks|cycle|off), ledSleep (bool).",
+                 description: "Global settings: brightness (0-1), fastSpinMs, knobTapMs, doubleTapMs (double-click window, ms), fallbackProfile, autoMeeting, meetingUrls {host: profile}, meetingDefault, pickerMode (smart|all: knob hold+turn picker), and the OLED screen: bootAnimation (bool), screenDimSec, screenSleepSec, screenOffSec (idle seconds, 0 = never), screenSaver (snake|bounce|stars|life|matrix|pong|lines|fireworks|cycle|off), ledSleep (bool).",
                  schema: S.schema([]), readOnly: true) { _ in
                 let r = try self.ops.call("settings.get")
                 return ("", r)
             },
             Tool(name: "cutpad_set_settings", title: "Change settings",
-                 description: "Change global settings; pass only the fields to change. doubleTapMs 150-800 (double-click window in ms, default 300). Screen: screenDimSec 0-3600, screenSleepSec 0-7200, screenOffSec 0-86400 (idle seconds, 0 = never; keep dim <= sleep <= off), screenSaver snake|bounce|stars|life|matrix|pong|lines|fireworks|cycle|off, bootAnimation and ledSleep true/false.",
+                 description: "Change global settings; pass only the fields to change. pickerMode smart (knob picker lists profiles that fit the frontmost app, per each profile's picker; default) or all (every enabled profile). doubleTapMs 150-800 (double-click window in ms, default 300). Screen: screenDimSec 0-3600, screenSleepSec 0-7200, screenOffSec 0-86400 (idle seconds, 0 = never; keep dim <= sleep <= off), screenSaver snake|bounce|stars|life|matrix|pong|lines|fireworks|cycle|off, bootAnimation and ledSleep true/false.",
                  schema: S.schema([("settings", S.o("Partial settings object, e.g. {\"brightness\":0.3} or {\"screenSleepSec\":300,\"screenSaver\":\"stars\"}."))], required: ["settings"])) { a in
                 guard let s = try self.obj(a, "settings") else { throw UsageError(message: "missing required argument 'settings'") }
                 let r = try self.ops.call("settings.set", .object([("settings", try Settings.normalize(s))]))
@@ -446,17 +486,25 @@ final class MCPServer {
 
     static let guideURI = "cutpad://guide"
 
+    static let pickerDoc = "When the profile shows in the knob hold+turn picker (settings.pickerMode=smart): auto (default) = always for manual profiles (no apps), app for app-bound ones; always; app = only while one of its apps is frontmost; never (still reachable by profile actions and app auto-select)."
+
     static let instructions = """
-        CutPad is a 6-key + knob macropad with an OLED. Profiles (one per app, auto-selected by the frontmost app's bundle ID) hold 6 keys in a 3x2 grid (slots 1 2 3 / 4 5 6) and a knob. Workflow: cutpad_status → cutpad_list_profiles → cutpad_get_profile → cutpad_set_key / cutpad_set_knob → cutpad_validate → cutpad_sync. Edits save on the Mac; call cutpad_sync once after a batch of edits to apply them to the pad (not automatic by default); cutpad_undo reverts the last change. Labels ≤6 chars, toasts ≤10, knob label ≤7, profile names ≤10, uppercase ASCII. Read resource cutpad://guide for the full schema.
+        CutPad is a 6-key + knob macropad with an OLED. Profiles (one per app, auto-selected by the frontmost app's bundle ID) hold 6 keys in a 3x2 grid (slots 1 2 3 / 4 5 6) and a knob. Workflow: cutpad_status → cutpad_list_profiles → cutpad_get_profile → cutpad_set_key / cutpad_set_knob → cutpad_validate → cutpad_sync. Edits save on the Mac; call cutpad_sync once after a batch of edits to apply them to the pad (not automatic by default); cutpad_undo reverts the last change. Disabled profiles (enabled=false) stay on the Mac but aren't on the pad. Labels ≤6 chars, toasts ≤10, knob label ≤7, profile names ≤10, uppercase ASCII. Read resource cutpad://guide for the full schema.
         """
 
     static let guide = """
         # CutPad guide for agents
 
         ## Concepts
-        - **Profile**: `{id, name, apps, color, onEnter, knob, keys[6]}`. `id` is [a-z0-9-] ≤24; `name` ≤10 chars (OLED header).
+        - **Profile**: `{id, name, apps, color, enabled, picker, onEnter, knob, keys[6]}`. `id` is [a-z0-9-] ≤24; `name` ≤10 chars (OLED header).
           `apps` are bundle-ID prefixes; the pad switches to the profile when such an app is frontmost. `[]` = manual only.
-          `settings.fallbackProfile` is used when no profile matches.
+          `settings.fallbackProfile` is used when no profile matches (it must be enabled).
+          `enabled` (default true; omitted when true): false keeps the profile on the Mac but it is NOT sent to the pad, so
+          keys, meetings and profile actions can't reach it there. Toggle with cutpad_update_profile {id, enabled}.
+          `picker` (default "auto"; omitted when auto): when the profile shows in the knob hold+turn picker:
+          "auto" = "always" for manual profiles (no apps), "app" for app-bound ones; "always"; "app" = only while one of
+          its apps is frontmost; "never". The profile on screen is always listed. With `settings.pickerMode` "all" every
+          enabled profile is listed.
         - **Slots**: keys 1-6, row-major `1 2 3 / 4 5 6`, plus `knob`.
         - **Key**: `{label ≤6, toast ≤10, tap: Action, hold: null|{name, left, right}, confirm: bool, bind: null|"mic"|"cam"|"speaker"|"clock", double: null|Action, doubleToast ≤10}`.
           With `hold`, holding the key and turning the knob scrubs (tap then fires on release). `confirm` needs a double tap.
@@ -468,7 +516,7 @@ final class MCPServer {
         - Text is uppercase ASCII on the OLED.
         - **Settings** (cutpad_set_settings, global): brightness 0-1, fastSpinMs, knobTapMs, doubleTapMs (150-800, default 300:
           double-click window from the first release to the second press), fallbackProfile, autoMeeting,
-          meetingUrls {host: profile}, meetingDefault. Screen: `screenDimSec` (idle seconds before the OLED dims, default 30),
+          meetingUrls {host: profile}, meetingDefault, pickerMode ("smart" default | "all", see picker above). Screen: `screenDimSec` (idle seconds before the OLED dims, default 30),
           `screenSleepSec` (before the screensaver starts, 120), `screenOffSec` (before the panel turns fully off, 1800);
           0 = never, keep dim <= sleep <= off. `screenSaver`: "snake" | "bounce" | "stars" | "life" | "matrix" | "pong" | "lines" | "fireworks" | "cycle" | "off". `bootAnimation` and
           `ledSleep` (LED off while asleep) are booleans. A key or knob press while asleep only wakes the screen.
@@ -490,5 +538,6 @@ final class MCPServer {
         ## Safety
         - `shell` and `applescript` actions run arbitrary code when the key is pressed; only add them when the user asked.
         - Deleting or replacing profiles is undoable with cutpad_undo; prefer single-slot edits.
+        - Edits save on the Mac only; run cutpad_sync after a batch of edits (including enabling/disabling profiles) to apply them to the pad.
         """
 }

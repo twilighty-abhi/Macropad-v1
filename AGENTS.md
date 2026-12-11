@@ -18,14 +18,14 @@ or when you run `cutpad sync` (auto-sync is off by default; each pad write reloa
 
 | Thing | Rules |
 |---|---|
-| **Profile** | One per app (or task). `id` `[a-z0-9-]` ≤24, `name` ≤10 chars (OLED header). `apps` = bundle-ID prefixes that auto-select it when frontmost; `[]` = manual only. `settings.fallbackProfile` (normally `desktop`) is used when nothing matches. |
+| **Profile** | One per app (or task). `id` `[a-z0-9-]` ≤24, `name` ≤10 chars (OLED header). `apps` = bundle-ID prefixes that auto-select it when frontmost; `[]` = manual only. `settings.fallbackProfile` (normally `desktop`) is used when nothing matches; it must be enabled. `enabled` (default true): `false` keeps the profile on the Mac but it isn't sent to the pad (some factory profiles ship off). `picker` `auto`\|`always`\|`app`\|`never`: when hold-knob + turn lists it; `auto` = always for manual profiles, only while one of its apps is frontmost for app profiles; the profile on screen is always listed. `settings.pickerMode` `smart` (default) or `all` (list every enabled profile). |
 | **Slots** | Keys `1`–`6` in a 3×2 grid, row-major: `1 2 3` / `4 5 6`. Plus the `knob`. |
 | **Key** | `label` ≤6, `toast` ≤10 (shown big when fired; empty = label), uppercase ASCII. `tap` action. |
 | **Hold + turn** | A key's `hold` `{name, left, right}` is a scrub: hold the key, turn the knob. With a hold, tap fires on release. |
 | **Confirm** | `confirm: true` needs a double tap within 1 s (use for LEAVE, QUIT). |
 | **Double click** | A key's `double` action fires on two taps within `settings.doubleTapMs` (default 300 ms, 150–800) instead of `tap`; `doubleToast` ≤10 (empty = `<LABEL> X2`). A single tap on such a key fires after that window. Not with `confirm`. The knob's `doublePress` works the same for its press. |
 | **Bind** | `bind` makes a label live: `mic`, `cam`, `speaker` (mute state) or `clock`. |
-| **Knob** | `label` ≤7; `turn.left/right` per detent; `fastLeft/fastRight` when spun fast (null = same); `press` = tap; `doublePress` = double press (null = none). Hold the knob + turn picks a profile (built in). |
+| **Knob** | `label` ≤7; `turn.left/right` per detent; `fastLeft/fastRight` when spun fast (null = same); `press` = tap; `doublePress` = double press (null = none). Hold the knob + turn picks a profile (built in; which ones it lists: Profile `picker`). |
 | **Actions** | key chord, media key, typed text, J/K/L shuttle, profile switch, multi-step, or a host action run by the Mac app: open app/URL, shell, AppleScript, Shortcuts, mic/meeting controls. |
 | **Screen** | Global settings guard the OLED against burn-in: `screenDimSec` (idle s before dimming, default 30), `screenSleepSec` (before the screensaver, 120), `screenOffSec` (before the panel turns off, 1800); 0 = never, keep dim ≤ sleep ≤ off. `screenSaver` `snake`\|`bounce`\|`stars`\|`life`\|`matrix`\|`pong`\|`lines`\|`fireworks`\|`cycle`\|`off`; `bootAnimation`, `ledSleep` (LED off while asleep) are true/false. A press while asleep only wakes the screen. The pad also sleeps when the Mac's display sleeps or locks. |
 | **Sync** | Not automatic by default: edits wait on the Mac until **Apply to Pad** (⌘S in the app) or `cutpad sync`. Finish a batch of edits with one `cutpad sync`; `cutpad validate` shows problems that block it. |
@@ -52,6 +52,14 @@ cutpad key set desktop 3 --open-app Figma
 # Add a meeting profile from the template, used manually or pinned during calls
 cutpad profile create MEETING --template template.meeting
 cutpad settings set meetingDefault=meeting
+
+# Keep FIGMA on the Mac but off the pad; always list LAUNCH in the knob picker; then apply
+cutpad profile set figma --disable
+cutpad profile set launch --picker always
+cutpad sync
+
+# Knob picker lists every enabled profile again (default: smart)
+cutpad settings set pickerMode=all
 
 # Screen: screensaver after 5 idle minutes, starfield; no boot animation
 cutpad settings set screenSleepSec=300 screenSaver=stars bootAnimation=false
@@ -92,10 +100,10 @@ Exit codes: `0` ok, `1` error (not found, validation, app unreachable), `2` usag
 | Command | Does |
 |---|---|
 | `status` | app, pad, sync, meeting state |
-| `profiles [list]` | profiles in order (`#` = 0-based index) |
-| `profile show <id>` (or `profile <id>`) | 3×2 grid + every action |
-| `profile create <name> [--app A]… [--template T \| --copy ID] [--id ID]` | new profile |
-| `profile set <id> [--app A]… [--add-app A] [--remove-app A] [--no-apps] [--color #RRGGBB] [--on-enter SPEC]` | edit apps/colour |
+| `profiles [list]` | profiles in order (`#` = 0-based index), ENABLED on/off, knob PICKER mode, SYNCED |
+| `profile show <id>` (or `profile <id>`) | enabled, picker, 3×2 grid + every action |
+| `profile create <name> [--app A]… [--template T \| --copy ID] [--id ID] [--disabled] [--picker MODE]` | new profile |
+| `profile set <id> [--app A]… [--add-app A] [--remove-app A] [--no-apps] [--color #RRGGBB] [--on-enter SPEC] [--enable\|--disable] [--picker auto\|always\|app\|never]` | edit apps/colour, on the pad or not, knob-picker mode |
 | `profile put <file\|->` | create/replace a whole profile from JSON |
 | `profile rename <id> [--name N] [--id NEW]` · `profile move <id> <index>` · `profile delete <id>` | |
 | `key set <profile> <1-6> <action> [--label L] [--toast T] [--hold-name N --hold-left S --hold-right S \| --no-hold] [--confirm\|--no-confirm] [--double SPEC [--double-toast T] \| --no-double] [--bind mic\|cam\|speaker\|clock\|none]` | set a key |
@@ -104,7 +112,7 @@ Exit codes: `0` ok, `1` error (not found, validation, app unreachable), `2` usag
 | `key show\|clear <profile> <1-6\|knob>` · `key swap <profile> <a> <b>` | |
 | `presets [--kind key\|knob\|template] [--category C] [words…]` · `apps [query]` | look things up |
 | `validate [file]` · `sync [--no-wait]` · `show <profile>` (switch the pad now) | |
-| `settings [get]` · `settings set key=value…` | brightness, fastSpinMs, knobTapMs, doubleTapMs, fallbackProfile, autoMeeting, meetingUrls, meetingDefault, bootAnimation, screenDimSec, screenSleepSec, screenSaver, screenOffSec, ledSleep (`settings --help` lists types and ranges) |
+| `settings [get]` · `settings set key=value…` | brightness, fastSpinMs, knobTapMs, doubleTapMs, fallbackProfile, autoMeeting, meetingUrls, meetingDefault, pickerMode, bootAnimation, screenDimSec, screenSleepSec, screenSaver, screenOffSec, ledSleep (`settings --help` lists types and ranges) |
 | `export [ids…] [-o file]` · `import <file\|-> [--replace]` · `undo` | |
 | `raw <method> ['<params json>']` | any §9 method |
 | `mcp` | MCP server on stdio |
@@ -125,6 +133,7 @@ delete` (forward delete), `left right up down home end pageup pagedown`, ``- = [
 `cutpad_sync`, `cutpad_show_profile`, `cutpad_undo`, `cutpad_get_settings`, `cutpad_set_settings`,
 `cutpad_export`, `cutpad_import`. Results are short text plus `structuredContent`; app errors (not found,
 validation details, pad not connected) come back as tool results with `isError: true`.
+`cutpad_update_profile` takes `{id, enabled, picker}` to turn a profile on/off or set its picker, or a whole `profile`.
 
 ## Safety
 

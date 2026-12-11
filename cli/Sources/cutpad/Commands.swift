@@ -119,7 +119,9 @@ enum Commands {
         },
 
         Command(path: ["profiles"], usage: "profiles [list]", summary: "List profiles in pad order.",
-                details: "# is the 0-based index used by `cutpad profile move`.\n\nExample:\n  cutpad profiles", maxPos: 1) { a, c in
+                details: "# is the 0-based index used by `cutpad profile move`. ENABLED off = kept on the Mac, not sent to the pad.\n"
+                    + "PICKER = when it shows in the knob hold+turn picker (auto, always, app, never; see `cutpad profile set --help`).\n"
+                    + "SYNCED yes = the pad's copy matches.\n\nExample:\n  cutpad profiles", maxPos: 1) { a, c in
             if let s = a.pos.first, s != "list" { throw UsageError(message: "unknown subcommand 'profiles \(s)'") }
             let r = try c.call("profiles.list")
             c.emit(r, Render.profilesTable(r))
@@ -134,42 +136,63 @@ enum Commands {
             c.emit(r, Render.profile(r))
         },
 
-        Command(path: ["profile", "create"], usage: "profile create <name> [--app <bundleID|App Name>]… [--template <id>] [--copy <id>] [--id <id>]",
+        Command(path: ["profile", "create"], usage: "profile create <name> [--app <bundleID|App Name>]… [--template <id>] [--copy <id>] [--id <id>] [--disabled] [--picker auto|always|app|never]",
                 summary: "Create a profile. The id is derived from the name unless --id is given.",
                 details: """
                     --app may repeat; the profile is auto-selected when one of those apps is frontmost.
                     Templates: cutpad presets --kind template (e.g. template.meeting, template.coding).
                     Names are ≤10 characters (shown in the OLED header).
+                    --disabled keeps the profile on the Mac only (not sent to the pad) until `profile set <id> --enable`.
+                    --picker sets when it shows in the knob hold+turn picker (see `cutpad profile set --help`).
 
                     Examples:
                       cutpad profile create FIGMA --app Figma --template template.generic-app
                       cutpad profile create CALLS --copy meet
+                      cutpad profile create DRAFT --template template.coding --disabled
                     """,
-                values: ["app", "template", "copy", "id"], minPos: 1, maxPos: 1) { a, c in
+                values: ["app", "template", "copy", "id", "picker"], flags: ["disabled"], minPos: 1, maxPos: 1) { a, c in
+            let picker = try a.value("picker").map { try ProfileFlags.picker($0) }
+            let enabled: Bool? = a.has("disabled") ? false : nil
             var p: [(String, JSON)] = [("name", JSON(a.pos[0].uppercased()))]
             let apps = try a.values("app").map { try c.ops.resolveApp($0) }
             if !apps.isEmpty { p.append(("apps", .array(apps.map { JSON.string($0) }))) }
             if let t = a.value("template") { p.append(("template", JSON(t))) }
             if let cp = a.value("copy") { p.append(("copyFrom", JSON(cp))) }
             if let id = a.value("id") { p.append(("id", JSON(id))) }
+            if let e = enabled { p.append(("enabled", JSON(e))) }
+            if let pk = picker { p.append(("picker", JSON(pk))) }
             let r = try c.call("profiles.create", .object(p))
-            if c.json { c.emit(r, ""); return }
             let id = r["id"]?.string ?? "?"
+            try Ops.ensureCreateFlags(c.ops, id: id, enabled: enabled, picker: picker)
+            if c.json { c.emit(r, ""); return }
             c.out("Created profile \(id).")
             if let prof = try? c.call("profiles.get", .object([("id", JSON(id))])) { c.out(Render.profile(prof)) }
         },
 
-        Command(path: ["profile", "set"], usage: "profile set <id> [--app <app>]… [--add-app <app>] [--remove-app <app>] [--no-apps] [--color #RRGGBB] [--on-enter <action>]",
-                summary: "Change a profile's apps, colour or on-enter action.",
+        Command(path: ["profile", "set"], usage: "profile set <id> [--app <app>]… [--add-app <app>] [--remove-app <app>] [--no-apps] [--color #RRGGBB] [--on-enter <action>] [--enable|--disable] [--picker auto|always|app|never]",
+                summary: "Change a profile's apps, colour, on-enter action, whether it is on the pad, and its knob-picker mode.",
                 details: """
                     --app replaces the app list; --add-app / --remove-app edit it; --no-apps makes the profile manual-only.
                     Apps are bundle-ID prefixes; app names are looked up among installed apps.
+                    --disable keeps the profile on the Mac but leaves it off the pad (it is not sent on sync);
+                    --enable puts it back. At least one profile, and the fallback profile, must stay enabled.
+                    --picker: when the profile is listed in the knob hold+turn picker (with settings pickerMode=smart):
+                      auto    always for manual profiles (no apps), app for app-bound ones (default)
+                      always  always listed
+                      app     only while one of its apps is frontmost
+                      never   never listed (still reachable by profile actions, meetings and app auto-select)
+                    The profile on screen is always listed. Run `cutpad sync` to apply.
 
                     Examples:
                       cutpad profile set code --add-app com.todesktop.230313mzl4w4u92
                       cutpad profile set meet --color "#00FF00"
+                      cutpad profile set figma --disable
+                      cutpad profile set launch --picker always
                     """,
-                values: ["app", "add-app", "remove-app", "color", "on-enter"], flags: ["no-apps"], minPos: 1, maxPos: 1) { a, c in
+                values: ["app", "add-app", "remove-app", "color", "on-enter", "picker"], flags: ["no-apps", "enable", "disable"], minPos: 1, maxPos: 1) { a, c in
+            if a.has("enable") && a.has("disable") { throw UsageError(message: "give --enable or --disable, not both") }
+            let enabled: Bool? = a.has("enable") ? true : a.has("disable") ? false : nil
+            let picker = try a.value("picker").map { try ProfileFlags.picker($0) }
             var prof = try c.call("profiles.get", .object([("id", JSON(a.pos[0]))]))
             var apps = prof["apps"]?.array?.compactMap { $0.string } ?? []
             if a.has("no-apps") { apps = [] }
@@ -179,8 +202,12 @@ enum Commands {
             prof["apps"] = .array(apps.map { JSON.string($0) })
             if let col = a.value("color") { prof["color"] = JSON(col.hasPrefix("#") ? col.uppercased() : "#" + col.uppercased()) }
             if let oe = a.value("on-enter") { prof["onEnter"] = oe == "none" ? .null : try c.ops.parseAction(oe) }
+            try Ops.applyProfileFlags(&prof, enabled: enabled, picker: picker)
             let r = try c.call("profiles.put", .object([("profile", prof)]))
-            c.emit(r, "Updated \(r["id"]?.string ?? a.pos[0])." + warnings(r))
+            var msg = "Updated \(r["id"]?.string ?? a.pos[0])."
+            if let e = enabled { msg += e ? " Enabled: it goes to the pad on the next sync." : " Disabled: kept on the Mac, left off the pad on the next sync." }
+            if let pk = picker { msg += " Knob picker: \(pk)." }
+            c.emit(r, msg + warnings(r))
         },
 
         Command(path: ["profile", "put"], usage: "profile put <file.json|->",
@@ -211,7 +238,7 @@ enum Commands {
         },
 
         Command(path: ["profile", "move"], usage: "profile move <id> <index>",
-                summary: "Move a profile to a 0-based position in the list (the order the knob cycles through).",
+                summary: "Move a profile to a 0-based position in the list (the pad order, which the knob picker follows).",
                 details: "Example:\n  cutpad profile move figma 0", minPos: 2, maxPos: 2) { a, c in
             guard let i = Int(a.pos[1]), i >= 0 else { throw UsageError(message: "index must be a number ≥ 0") }
             let r = try c.call("profiles.move", .object([("id", JSON(a.pos[0])), ("index", JSON(i))]))
@@ -395,7 +422,7 @@ enum Commands {
         },
 
         Command(path: ["settings"], usage: "settings [get] | settings set key=value…",
-                summary: "Show or change global settings (brightness, knob timing, fallback profile, meetings, screen sleep and screensaver).",
+                summary: "Show or change global settings (brightness, knob timing, knob picker, fallback profile, meetings, screen sleep and screensaver).",
                 details: """
                     Settings:
                       brightness       LED brightness 0-1
@@ -406,6 +433,8 @@ enum Commands {
                       autoMeeting      pin the meeting profile during calls (true/false)
                       meetingUrls      {"host": "profile"} for browser meetings
                       meetingDefault   profile for meetings with no URL match
+                      pickerMode       knob hold+turn picker: smart (profiles that fit the frontmost app,
+                                       per each profile's picker setting; default) or all (every enabled profile)
                       bootAnimation    play the boot animation at power-up (true/false)
                       screenDimSec     idle seconds before the OLED dims (0 = never, max 3600)
                       screenSleepSec   idle seconds before the screen sleeps (0 = never, max 7200)
@@ -423,6 +452,7 @@ enum Commands {
                       cutpad settings set screenSleepSec=300 screenSaver=stars
                       cutpad settings set screenDimSec=0 screenSleepSec=0 bootAnimation=false
                       cutpad settings set doubleTapMs=250
+                      cutpad settings set pickerMode=all
                       cutpad settings set 'meetingUrls={"meet.google.com":"meet","teams.microsoft.com":"meet"}'
                     """, maxPos: -1) { a, c in
             let sub = a.pos.first ?? "get"

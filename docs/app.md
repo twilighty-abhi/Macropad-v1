@@ -67,7 +67,8 @@ Shows whether the pad is connected, which profile it shows and the sync state, p
 
 <p align="center"><img src="images/editor-key.png" alt="Editor window" width="760"></p>
 
-- **Sidebar:** your profiles in pad order, with the apps each is bound to. Drag to reorder; **+** adds a profile.
+- **Sidebar:** your profiles in pad order, with the apps each is bound to. Drag to reorder; **+** adds a profile. The **Send to pad** switch next to each profile turns it on or off: a profile that's off stays on the Mac (you can still edit it) but isn't sent to the pad on Apply to Pad. Some factory profiles start off; turn on the ones you use.
+- **On the Pad** (profile settings): the same **Send to pad** switch, and **Knob picker**: when the profile is listed when you hold the knob and turn. **Automatic** lists manual profiles always and app profiles only while their app is in front; **Always**, **Only in its apps** and **Never** override that. The profile on screen is always listed. See [profiles.md](profiles.md#the-knob-picker).
 - **Pad:** a live picture of the pad and its OLED. Click a key or the knob to edit it. With "Press a key on the pad to select it in the editor" on (Settings › General), pressing a real key does the same.
 - **Inspector:** label (the editor shows how it fits on the OLED), what happens when pressed, and under **Advanced** the toast, double-tap confirm, hold + turn scrub and live label.
 - **Double-click:** a key can do a second thing when you tap it twice quickly (for example UNDO, and REDO on a double click), with its own toast. The knob can have a double press too. Only keys with a double-click action wait: a single tap on them fires once the double-click window has passed. Confirm and double-click can't be used on the same key. **Test** runs the action on your Mac.
@@ -102,7 +103,7 @@ Pad-side actions work without the app. Mac-side actions need CutPad running; oth
 |---|---|
 | General | Launch at login, automatic sending (off; use Apply to Pad), press-a-key-to-select, open the Setup checklist |
 | Meetings | Switch to a meeting profile during calls, which profile for which call website, browser extension status |
-| Pad | LED brightness, fast-spin threshold, knob tap time, double-click speed (150–800 ms, default 300), profile for apps without their own, and the screen (below) |
+| Pad | LED brightness, fast-spin threshold, knob tap time, double-click speed (150–800 ms, default 300), **Knob profile picker** (Smart: the profiles for the app in front plus manual ones; All profiles: every profile on the pad), profile for apps without their own (must be on the pad), and the screen (below) |
 | Device | Connection, firmware version, Reload Pad, Sync Now, import and export `.cutpad` files, the serial log, Restore Default Profiles |
 
 <p align="center"><img src="images/settings-pad.png" alt="Pad settings" width="560"></p>

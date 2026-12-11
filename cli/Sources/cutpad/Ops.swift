@@ -219,6 +219,31 @@ final class Ops {
         if let d = e.doublePress { knob["doublePress"] = d ?? .null }
     }
 
+    // MARK: Profiles
+
+    /// Applies enabled/picker to a Profile JSON object. Defaults (enabled true, picker auto) are
+    /// written out explicitly; the app drops them again when it saves (omit-when-default).
+    static func applyProfileFlags(_ prof: inout JSON, enabled: Bool?, picker: String?) throws {
+        if let e = enabled { prof["enabled"] = JSON(e) }
+        if let p = picker { prof["picker"] = JSON(try ProfileFlags.picker(p)) }
+    }
+
+    /// Turns a profile on/off for the pad and/or sets its knob-picker mode; returns the profiles.put result.
+    func setProfileFlags(_ id: String, enabled: Bool?, picker: String?) throws -> JSON {
+        var prof = try call("profiles.get", .object([("id", JSON(id))]))
+        try Ops.applyProfileFlags(&prof, enabled: enabled, picker: picker)
+        return try call("profiles.put", .object([("profile", prof)]))
+    }
+
+    /// profiles.create may ignore enabled/picker (older app): apply them with a put if they didn't stick.
+    static func ensureCreateFlags(_ ops: Ops, id: String, enabled: Bool?, picker: String?) throws {
+        guard enabled != nil || picker != nil else { return }
+        let prof = try ops.call("profiles.get", .object([("id", JSON(id))]))
+        let okE = enabled.map { ProfileFlags.enabled(prof) == $0 } ?? true
+        let okP = picker.map { ProfileFlags.picker(prof) == $0 } ?? true
+        if !okE || !okP { _ = try ops.setProfileFlags(id, enabled: enabled, picker: picker) }
+    }
+
     // MARK: Files
 
     static func readInput(_ path: String) throws -> JSON {
@@ -235,10 +260,38 @@ final class Ops {
     }
 }
 
+/// Per-profile `enabled` (on the pad or kept on the Mac only) and `picker` (when the profile is
+/// listed in the knob hold+turn picker). Both are omitted from JSON when default, so read them
+/// through these helpers.
+enum ProfileFlags {
+    static let pickers = ["auto", "always", "app", "never"]
+
+    static func enabled(_ p: JSON) -> Bool { p["enabled"]?.bool ?? true }
+    static func picker(_ p: JSON) -> String { p["picker"]?.string ?? "auto" }
+
+    /// "auto" shown with what it resolves to: always for manual profiles, app for app-bound ones.
+    static func pickerText(_ p: JSON) -> String {
+        let m = picker(p)
+        guard m == "auto" else { return m }
+        if let eff = p["pickerEffective"]?.string { return "auto (\(eff))" }
+        let apps = p["apps"]?.array ?? []
+        return apps.isEmpty ? "auto (always)" : "auto (app)"
+    }
+
+    static func picker(_ s: String) throws -> String {
+        let t = s.lowercased().trimmingCharacters(in: .whitespaces)
+        guard pickers.contains(t) else {
+            throw UsageError(message: "picker must be auto, always, app or never, got '\(s)'")
+        }
+        return t
+    }
+}
+
 /// Global settings: typed checks for the keys the CLI knows, so `key=value` text and MCP JSON
 /// both reach the app as the right JSON type with a helpful message when a value is off.
 /// Unknown keys pass through unchanged (the app validates them).
 enum Settings {
+    static let pickerModes = ["smart", "all"]
     static let screenSavers = ["snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks", "cycle", "off"]
     static let bools: Set<String> = ["autoMeeting", "bootAnimation", "ledSleep"]
     /// Integer settings and their allowed ranges (seconds for the screen timers, 0 = never; ms for doubleTapMs).
@@ -286,6 +339,13 @@ enum Settings {
                 throw UsageError(message: "screenSaver must be one of \(screenSavers.joined(separator: ", ")) (off = screen off while asleep), got '\(v.text)'")
             }
             return JSON(name)
+        }
+        if key == "pickerMode" {
+            let m = v.text.lowercased().trimmingCharacters(in: .whitespaces)
+            guard v.string != nil, pickerModes.contains(m) else {
+                throw UsageError(message: "pickerMode must be smart (only profiles that fit the frontmost app) or all, got '\(v.text)'")
+            }
+            return JSON(m)
         }
         if key == "brightness", let x = v.number, !(0...1).contains(x) {
             throw UsageError(message: "brightness must be 0-1, got \(v.text)")

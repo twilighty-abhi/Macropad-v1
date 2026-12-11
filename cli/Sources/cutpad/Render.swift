@@ -47,6 +47,7 @@ enum Render {
         let name = p["name"]?.string ?? "?"
         let apps = p["apps"]?.array?.compactMap { $0.string } ?? []
         out.append("\(name)  (\(id))  color \(p["color"]?.string ?? "–")  apps: \(apps.isEmpty ? "manual only" : apps.joined(separator: ", "))")
+        out.append("enabled: \(ProfileFlags.enabled(p) ? "on (on the pad)" : "off (kept on the Mac, not on the pad)")  knob picker: \(ProfileFlags.pickerText(p))")
         if let oe = p["onEnter"], !oe.isNull { out.append("on enter: \(ActionSpec.describe(oe))") }
         let keys = p["keys"]?.array ?? []
         let cw = 12
@@ -159,10 +160,12 @@ enum Render {
     static func profilesTable(_ list: JSON) -> String {
         let rows = (list.array ?? []).enumerated().map { i, p -> [String] in
             let apps = p["apps"]?.array?.compactMap { $0.string } ?? []
-            return [String(i), p["id"]?.string ?? "", p["name"]?.string ?? "",
-                    p["onPad"]?.bool == false ? "no" : "yes", apps.isEmpty ? "–" : apps.joined(separator: ", ")]
+            let on = ProfileFlags.enabled(p)
+            return [String(i), p["id"]?.string ?? "", p["name"]?.string ?? "", on ? "on" : "off",
+                    ProfileFlags.pickerText(p), !on ? "–" : p["onPad"]?.bool == false ? "no" : "yes",
+                    apps.isEmpty ? "–" : apps.joined(separator: ", ")]
         }
-        return table(["#", "ID", "NAME", "ON PAD", "APPS"], rows, maxWidths: [0, 0, 0, 0, 70])
+        return table(["#", "ID", "NAME", "ENABLED", "PICKER", "SYNCED", "APPS"], rows, maxWidths: [0, 0, 0, 0, 0, 0, 60])
     }
 
     /// One validation problem: a string, or {message, severity, profile, slot} (§9 details).
