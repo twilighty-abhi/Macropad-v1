@@ -72,6 +72,8 @@ final class DeviceLink: ObservableObject {
     @Published private(set) var lastError: String?
     /// The pad's screen is asleep (screensaver or off), from `SLEEP 1|0`.
     @Published private(set) var padAsleep = false
+    /// The pad takes profiles over this port (`FS` in its hello: its drive is hidden, §3).
+    @Published private(set) var fileTransfer = false
     /// High-frequency state lives in sub-objects so that knob spins and log lines don't
     /// invalidate views observing the link (menu bar item, menu, sidebar).
     let console = DeviceConsole()
@@ -92,6 +94,10 @@ final class DeviceLink: ObservableObject {
     var onHello: (() -> Void)?
     var onProfile: ((String) -> Void)?
     var onRun: ((Action, String) -> Void)?
+    /// The pad's profiles.json arrived after `GET` (nil: the pad has none).
+    var onFile: ((Data?) -> Void)?
+    /// A `PUT` finished: nil = written (the pad reloads), else the pad's error.
+    var onPut: ((String?) -> Void)?
 
     static var logLimit: Int { DeviceConsole.limit }
     let portOverride: String?
@@ -100,6 +106,8 @@ final class DeviceLink: ObservableObject {
     private var fd: Int32 = -1
     private var reader: DispatchSourceRead?
     private var rx = Data()
+    /// A `GET` reply being received: expected size and CRC-32, bytes so far.
+    private var incoming: (size: Int, crc: UInt32, data: Data)?
     private var readBuf = [UInt8](repeating: 0, count: 1024)
     private var timer: Timer?
     private var ticksSinceHello = 0
@@ -239,6 +247,8 @@ final class DeviceLink: ObservableObject {
         if live.knobDown { live.knobDown = false }
         if pinnedId != nil { pinnedId = nil }
         if padAsleep { padAsleep = false }
+        if fileTransfer { fileTransfer = false }
+        incoming = nil
     }
 
     // MARK: Sending
@@ -269,6 +279,44 @@ final class DeviceLink: ObservableObject {
     func previewBootAnimation() { send("BOOTANIM") }
     /// Puts the pad's screen to sleep now (its screensaver); any key or knob input wakes it.
     func sleepPadScreen() { send("SLEEP") }
+    /// Asks the pad for its profiles.json (reply: `FILE …`, handled as `onFile`).
+    func requestFile() { send("GET") }
+    /// Shows the pad's CIRCUITPY drive until it is unplugged or reset (the pad restarts).
+    func showDrive() { send("DRIVE") }
+
+    /// Sends `data` as the pad's new profiles.json: `PUT <size> <crc>`, `PUTD <base64>` lines,
+    /// `PUTEND` (§3). Waits while the pad's buffer is full; throws if the port fails or stalls.
+    /// The pad answers `PUT OK <size>` (then reloads) or `ERR PUT …`, see `onPut`.
+    func putFile(_ data: Data) throws {
+        guard fd >= 0 else { throw SyncError("the pad isn't connected") }
+        try writeAll("PUT \(data.count) \(String(format: "%08x", CRC32.checksum(data)))\n")
+        var i = 0
+        while i < data.count {
+            let end = min(i + 384, data.count)
+            try writeAll("PUTD " + data[i..<end].base64EncodedString() + "\n")
+            i = end
+        }
+        try writeAll("PUTEND\n")
+        append(.tx, "PUT \(data.count) bytes (\((data.count + 383) / 384) chunks)")
+    }
+
+    /// Writes every byte, waiting (poll) while the port would block; 5 s without progress fails.
+    private func writeAll(_ line: String) throws {
+        let bytes = Array(line.utf8)
+        var off = 0
+        while off < bytes.count {
+            guard fd >= 0 else { throw SyncError("the pad disconnected") }
+            let n = bytes.withUnsafeBytes { write(fd, $0.baseAddress! + off, $0.count - off) }
+            if n > 0 { off += n; continue }
+            if n < 0 && errno != EAGAIN && errno != EINTR {
+                let e = String(cString: strerror(errno))
+                close(reason: "write failed: \(e)")
+                throw SyncError("write failed: \(e)")
+            }
+            var p = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+            if poll(&p, 1, 5000) == 0 { throw SyncError("the pad stopped reading") }
+        }
+    }
 
     // MARK: Receiving
 
@@ -304,6 +352,8 @@ final class DeviceLink: ObservableObject {
             if protocolVersion != pv { protocolVersion = pv }
             if firmwareVersion != fw { firmwareVersion = fw }
             if deviceProfileCount != n { deviceProfileCount = n }
+            let fs = f.dropFirst(3).contains("FS")
+            if fileTransfer != fs { fileTransfer = fs }
             if !connected { connected = true }
             if pinnedId != nil { pinnedId = nil }
             if padAsleep { padAsleep = false }
@@ -335,11 +385,48 @@ final class DeviceLink: ObservableObject {
             append(.rx, line)
             let asleep = rest == "1"
             if padAsleep != asleep { padAsleep = asleep }
+        case "FILED":
+            guard var inc = incoming, let d = Data(base64Encoded: rest) else {
+                if incoming != nil { incoming = nil; append(.error, "Bad FILED line from the pad") }
+                return
+            }
+            inc.data.append(d)
+            incoming = inc
+        case "FILE":
+            handleFile(rest)
+        case "PUT":
+            append(.rx, line)
+            if rest.hasPrefix("OK") { onPut?(nil) }
         case "ERR":
             append(.error, line)
             if lastError != rest { lastError = rest }
+            if rest.hasPrefix("PUT ") { onPut?(String(rest.dropFirst(4))) }
         default:
             append(.rx, line)   // unknown lines ignored (but visible in the console)
+        }
+    }
+
+    /// `FILE NONE` · `FILE <size> <crc>` (start) · `FILE END` (check and deliver).
+    private func handleFile(_ rest: String) {
+        let f = rest.split(separator: " ").map(String.init)
+        switch f.first {
+        case "NONE":
+            append(.rx, "FILE NONE")
+            incoming = nil
+            onFile?(nil)
+        case "END":
+            guard let inc = incoming else { return }
+            incoming = nil
+            if inc.data.count == inc.size, CRC32.checksum(inc.data) == inc.crc {
+                append(.rx, "FILE \(inc.size) bytes")
+                onFile?(inc.data)
+            } else {
+                append(.error, "The pad's profiles.json arrived damaged (\(inc.data.count)/\(inc.size) bytes)")
+            }
+        default:
+            if f.count >= 2, let size = Int(f[0]), let crc = UInt32(f[1], radix: 16) {
+                incoming = (size, crc, Data())
+            }
         }
     }
 
@@ -372,4 +459,19 @@ final class DeviceLink: ObservableObject {
     }
 
     func clearLog() { console.clear() }
+}
+
+/// CRC-32 (IEEE, as zlib and CircuitPython's binascii.crc32).
+enum CRC32 {
+    private static let table: [UInt32] = (0..<256).map { i -> UInt32 in
+        var c = UInt32(i)
+        for _ in 0..<8 { c = c & 1 != 0 ? 0xEDB8_8320 ^ (c >> 1) : c >> 1 }
+        return c
+    }
+
+    static func checksum(_ data: Data) -> UInt32 {
+        var c: UInt32 = 0xFFFF_FFFF
+        for b in data { c = table[Int((c ^ UInt32(b)) & 0xFF)] ^ (c >> 8) }
+        return c ^ 0xFFFF_FFFF
+    }
 }

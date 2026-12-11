@@ -59,7 +59,7 @@ final class ControlMethods {
     static let methodNames = ["status", "profiles.list", "profiles.get", "profiles.put", "profiles.create",
                               "profiles.delete", "profiles.move", "profiles.rename", "slots.get", "slots.set",
                               "slots.clear", "slots.swap", "presets.list", "apps.list", "validate", "sync",
-                              "pad.show", "settings.get", "settings.set", "export", "import", "undo"]
+                              "pad.show", "pad.drive", "settings.get", "settings.set", "export", "import", "undo"]
 
     func call(_ method: String, _ p: Params) async throws -> Any {
         switch method {
@@ -80,6 +80,7 @@ final class ControlMethods {
         case "validate": return try validate(p)
         case "sync": return try await syncNow(p)
         case "pad.show": return try padShow(p)
+        case "pad.drive": return try padDrive()
         case "settings.get": return Self.json(store.doc.settings)
         case "settings.set": return try settingsSet(p)
         case "export": return try export(p)
@@ -479,23 +480,36 @@ final class ControlMethods {
             throw ControlError(code: ControlError.validation, message: "fix the errors in your profiles before syncing",
                                details: store.errors.map { Self.problem($0, store.doc) })
         }
-        if model.sync.locateDrive() == nil, wait {
+        model.refreshSync()
+        if !model.sync.reachable, wait {
             let end = Date().addingTimeInterval(timeout)
-            while model.sync.locateDrive() == nil, Date() < end {
+            while !model.sync.reachable, Date() < end {
                 try? await Task.sleep(nanoseconds: 250_000_000)
+                model.refreshSync()
             }
         }
-        guard model.sync.locateDrive() != nil else {
-            model.refreshSync()
+        guard model.sync.reachable else {
             let (state, detail) = Self.syncState(model.syncStatus)
             throw ControlError(code: wait ? ControlError.busy : ControlError.padNotConnected,
-                               message: wait ? "timed out waiting for the pad's CIRCUITPY drive"
-                                             : "the pad's CIRCUITPY drive isn't mounted (auto-sync will push when it appears)",
+                               message: wait ? "timed out waiting for the pad"
+                                             : "the pad isn't connected (auto-sync will push when it appears)",
                                details: ["state": state, "detail": detail])
         }
         model.syncNow()
         let (state, detail) = Self.syncState(model.syncStatus)
         return ["state": state, "detail": detail]
+    }
+
+    /// Restarts the pad with its CIRCUITPY drive visible (until unplugged or reset), for firmware updates.
+    func padDrive() throws -> Any {
+        guard model.link.connected else {
+            throw ControlError(code: ControlError.padNotConnected, message: "the pad isn't connected")
+        }
+        guard model.link.fileTransfer else {
+            throw ControlError(code: ControlError.busy, message: "the pad's drive is already shown (or its firmware is older than 2.7)")
+        }
+        model.link.showDrive()
+        return ["drive": "shown after the pad restarts; unplug or reset it to hide the drive again"]
     }
 
     func padShow(_ p: Params) throws -> Any {

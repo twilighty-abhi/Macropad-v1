@@ -6,7 +6,7 @@ import SwiftUI
 enum SyncStatus: Equatable {
     case synced
     case syncing
-    /// Edits waiting; the pad's CIRCUITPY drive isn't mounted. padOnline = serial link is up.
+    /// Edits waiting; the pad can't be written yet. padOnline = serial link is up.
     case waitingForPad(padOnline: Bool)
     case noPad(padOnline: Bool)
     /// N validation errors stop sync.
@@ -35,9 +35,9 @@ enum SyncStatus: Equatable {
         case .synced: return "Synced to pad"
         case .syncing: return "Syncing…"
         case .waitingForPad(let online):
-            return online ? "Pad's drive isn't mounted; will sync when it appears"
+            return online ? "Pad connected, its profiles can't be reached yet; will sync when they can"
                           : "Pad not connected; will sync when it's plugged in"
-        case .noPad(let online): return online ? "Pad's drive isn't mounted" : "Pad not connected"
+        case .noPad(let online): return online ? "Pad connected, its profiles can't be reached yet" : "Pad not connected"
         case .blocked(let n): return "Fix \(n) problem\(n == 1 ? "" : "s") to sync"
         case .conflict: return "The pad has different profiles"
         case .notSynced: return "Changes not on the pad yet"

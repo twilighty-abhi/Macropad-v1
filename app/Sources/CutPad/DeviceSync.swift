@@ -1,4 +1,6 @@
-// Writes profiles.json to the CIRCUITPY drive and tracks whether it matches the Mac copy.
+// Sends profiles.json to the pad and tracks whether it matches the Mac copy. Two ways in:
+// over the data serial port when the pad hides its CIRCUITPY drive (firmware 2.7+, `FS` in
+// its hello; spec/SPEC.md §3), else by writing to the mounted CIRCUITPY drive.
 // The pad gets `doc.padDoc`: only enabled profiles. Every comparison here uses that copy,
 // so a pad without the Mac's disabled profiles is in sync.
 import Foundation
@@ -14,7 +16,7 @@ final class DeviceSync: ObservableObject {
 
         var title: String {
             switch self {
-            case .noDrive: return "Drive not mounted"
+            case .noDrive: return "Pad not connected"
             case .inSync: return "In sync"
             case .differs: return "Device copy differs"
             case .missing: return "Not on device yet"
@@ -28,6 +30,15 @@ final class DeviceSync: ObservableObject {
     @Published private(set) var state: State = .noDrive
     @Published private(set) var lastSync: Date?
     @Published private(set) var syncing = false
+    /// The pad can be read and written now: drive mounted, or serial transfer with its copy known.
+    @Published private(set) var reachable = false
+
+    /// The pad's profiles.json as last received over serial (`GET`). nil = not known yet.
+    private var serialCopy: SerialCopy?
+    enum SerialCopy: Equatable { case none, data(Data) }
+    private var putTimeout: DispatchWorkItem?
+    /// The serial link, for pads that hide their drive. Set by AppModel.
+    weak var link: DeviceLink?
 
     let driveOverride: URL?
 
@@ -58,18 +69,53 @@ final class DeviceSync: ObservableObject {
         return Self.findDrive()
     }
 
+    /// Profiles go over the serial port: the pad said `FS` (its drive is hidden) and no drive is mounted.
+    var viaSerial: Bool { driveURL == nil && (link?.connected ?? false) && (link?.fileTransfer ?? false) }
+
+    /// Where the pad's copy lives, for the UI.
+    var locationText: String {
+        if let d = driveURL { return d.path }
+        if viaSerial { return "USB serial (drive hidden)" }
+        return "Not connected"
+    }
+
+    /// The pad's copy as received over serial (nil: none on the pad). Also ends a running PUT wait.
+    func received(_ data: Data?, doc: ProfilesDoc) {
+        serialCopy = data.map { .data($0) } ?? SerialCopy.none
+        refresh(doc: doc)
+    }
+
+    /// The serial link dropped or the pad restarted: its copy must be fetched again.
+    func forgetSerialCopy(doc: ProfilesDoc) {
+        serialCopy = nil
+        refresh(doc: doc)
+    }
+
     /// Re-checks the drive and compares the device copy with `doc` (its enabled profiles).
     func refresh(doc: ProfilesDoc) {
         // Assign only on change: every @Published write invalidates the views observing this.
-        guard let drive = locateDrive() else { setDrive(nil); setState(.noDrive); return }
+        let drive = locateDrive()
         setDrive(drive)
-        let file = drive.appendingPathComponent(Self.fileName)
-        guard let onDevice = try? Data(contentsOf: file) else { setState(.missing); return }
+        let onDevice: Data
+        if let drive {
+            setReachable(true)
+            guard let d = try? Data(contentsOf: drive.appendingPathComponent(Self.fileName)) else { setState(.missing); return }
+            onDevice = d
+        } else if viaSerial, let copy = serialCopy {
+            setReachable(true)
+            guard case .data(let d) = copy else { setState(.missing); return }
+            onDevice = d
+        } else {
+            setReachable(false)
+            setState(.noDrive)
+            return
+        }
         guard let local = try? ProfileCoding.compact(doc.padDoc) else { setState(.error("Encode failed")); return }
         setState(Self.same(onDevice, local) ? .inSync : .differs)
     }
 
     private func setDrive(_ u: URL?) { if driveURL != u { driveURL = u } }
+    private func setReachable(_ r: Bool) { if reachable != r { reachable = r } }
     private func setState(_ s: State) { if state != s { state = s } }
 
     /// Same bytes, or the device copy decodes to the same content (e.g. written by another tool).
@@ -83,15 +129,25 @@ final class DeviceSync: ObservableObject {
 
     /// The device's profiles.json: nil if no drive / no file, else decoded or the decode error.
     func readDeviceDoc() -> Result<ProfilesDoc, Error>? {
-        guard let drive = locateDrive(),
-              let data = try? Data(contentsOf: drive.appendingPathComponent(Self.fileName)) else { return nil }
+        let data: Data
+        if let drive = locateDrive() {
+            guard let d = try? Data(contentsOf: drive.appendingPathComponent(Self.fileName)) else { return nil }
+            data = d
+        } else if viaSerial, case .data(let d)? = serialCopy {
+            data = d
+        } else {
+            return nil
+        }
         return Result { try ProfileCoding.decode(data) }
     }
 
-    /// Writes the compact pad copy (enabled profiles only) via profiles.json.tmp + rename. Throws on failure.
+    /// Sends the compact pad copy (enabled profiles only). On a drive: profiles.json.tmp + rename.
+    /// Over serial: `PUT` (the pad checks it, renames and reloads; `putFinished` reports back).
+    /// Returns where it went. Throws on failure.
     @discardableResult
-    func sync(doc: ProfilesDoc) throws -> URL {
-        guard let drive = locateDrive() else { throw SyncError("CIRCUITPY drive not found") }
+    func sync(doc: ProfilesDoc) throws -> String {
+        if locateDrive() == nil, viaSerial, let link { return try syncSerial(doc: doc, link: link) }
+        guard let drive = locateDrive() else { throw SyncError("The pad isn't connected") }
         syncing = true
         defer { syncing = false }
         let data = try ProfileCoding.compact(doc.padDoc)
@@ -99,7 +155,7 @@ final class DeviceSync: ObservableObject {
         let tmp = drive.appendingPathComponent(Self.fileName + ".tmp")
         // Skip the write (and the device reload it causes) if nothing changed.
         if let existing = try? Data(contentsOf: file), Self.same(existing, data) {
-            lastSync = Date(); refresh(doc: doc); return file
+            lastSync = Date(); refresh(doc: doc); return file.path
         }
         FileManager.default.createFile(atPath: tmp.path, contents: nil)
         let h = try FileHandle(forWritingTo: tmp)
@@ -117,7 +173,36 @@ final class DeviceSync: ObservableObject {
         }
         lastSync = Date()
         refresh(doc: doc)
-        return file
+        return file.path
+    }
+
+    private func syncSerial(doc: ProfilesDoc, link: DeviceLink) throws -> String {
+        let data = try ProfileCoding.compact(doc.padDoc)
+        if case .data(let d)? = serialCopy, Self.same(d, data) {
+            lastSync = Date(); refresh(doc: doc); return "the pad (unchanged)"
+        }
+        syncing = true
+        do { try link.putFile(data) } catch { syncing = false; throw error }
+        // Optimistic: the pad now holds `data`. An `ERR PUT` (putFinished) or the copy it sends
+        // after reloading (GET on hello) corrects this.
+        serialCopy = .data(data)
+        lastSync = Date()
+        refresh(doc: doc)
+        putTimeout?.cancel()
+        let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.putFinished(nil) } }
+        putTimeout = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: w)
+        return "the pad over USB serial"
+    }
+
+    /// The pad answered a PUT (or 10 s passed): nil = written, else its error.
+    func putFinished(_ error: String?) {
+        putTimeout?.cancel(); putTimeout = nil
+        if syncing { syncing = false }
+        guard let error else { return }
+        serialCopy = nil
+        setState(.error("Pad: \(error)"))
+        link?.requestFile()          // learn what it actually holds
     }
 }
 

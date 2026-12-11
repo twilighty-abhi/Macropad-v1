@@ -178,7 +178,7 @@ struct SyncPill: View {
     private var text: String {
         if store.hasErrors { return "Fix errors to sync" }
         switch sync.state {
-        case .noDrive: return "Pad drive not mounted"
+        case .noDrive: return "Pad not connected"
         case .inSync: return store.dirty ? (model.autoSync ? "Saving…" : "Saved locally") : "Synced"
         case .differs, .missing: return model.autoSync ? "Syncing soon" : "Apply to Pad"
         case .error: return "Sync error"
@@ -336,7 +336,7 @@ struct DevicePane: View {
             BrowserExtensionSection()
 
             Section {
-                LabeledContent("Drive", value: sync.driveURL?.path ?? "Not mounted")
+                LabeledContent("Profiles on the pad", value: sync.locationText)
                 LabeledContent("Device copy") {
                     HStack {
                         Image(systemName: syncIcon).foregroundStyle(syncColor)

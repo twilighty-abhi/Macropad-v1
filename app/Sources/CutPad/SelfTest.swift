@@ -39,6 +39,7 @@ enum SelfTest {
         print("Bridge"); await bridgeTests(tmp)
         print("Live state"); await liveStateTests(tmp)
         print("Device profiles"); await deviceProfilesTests(tmp)
+        print("Serial sync"); await serialSyncTests(tmp)
         print("Enabled profiles"); enabledProfilesTests(tmp)
         print("Control"); await controlTests(tmp)   // Control API (ControlSelfTest.swift)
         print("Setup"); await setupTests(tmp)
@@ -265,7 +266,7 @@ enum SelfTest {
         check(sync.state == .missing, "sync state missing before first sync", "\(sync.state)")
         do {
             let url = try sync.sync(doc: doc)
-            let written = try Data(contentsOf: url)
+            let written = try Data(contentsOf: URL(fileURLWithPath: url))
             check(written == (try ProfileCoding.compact(doc.padDoc)), "sync writes compact JSON (enabled profiles)")
             check(!FileManager.default.fileExists(atPath: drive.appendingPathComponent("profiles.json.tmp").path), "no .tmp left behind")
             check(sync.state == .inSync, "state in sync after write")
@@ -275,6 +276,126 @@ enum SelfTest {
         } catch {
             check(false, "sync", "\(error)")
         }
+    }
+
+    // MARK: Serial sync (pad with a hidden drive, §3 PUT/GET)
+
+    /// The pad side of PUT/GET, like firmware/padfs.py: holds profiles.json in memory.
+    final class FakePadFS {
+        private let lock = NSLock()
+        private var _file: Data?
+        var file: Data? { get { lock.lock(); defer { lock.unlock() }; return _file }
+                          set { lock.lock(); _file = newValue; lock.unlock() } }
+        var puts = 0
+        var refuse: String?            // reply ERR PUT <refuse> instead of writing
+        private var put: (size: Int, crc: UInt32, data: Data)?
+
+        func handle(_ line: String, _ dev: FakeDevice) -> Bool {
+            let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
+            let arg = parts.count > 1 ? parts[1] : ""
+            switch parts.first {
+            case "GET":
+                guard let f = file else { dev.send("FILE NONE"); return true }
+                dev.send("FILE \(f.count) " + String(format: "%08x", CRC32.checksum(f)))
+                var i = 0
+                while i < f.count { let e = min(i + 384, f.count); dev.send("FILED " + f[i..<e].base64EncodedString()); i = e }
+                dev.send("FILE END")
+            case "PUT":
+                let b = arg.split(separator: " ")
+                put = (Int(b[0]) ?? -1, UInt32(b[1], radix: 16) ?? 0, Data())
+            case "PUTD":
+                if let d = Data(base64Encoded: arg) { put?.data.append(d) }
+            case "PUTEND":
+                guard let p = put else { return true }
+                put = nil
+                if let r = refuse { dev.send("ERR PUT \(r)"); return true }
+                if p.data.count == p.size, CRC32.checksum(p.data) == p.crc {
+                    file = p.data; puts += 1
+                    dev.send("PUT OK \(p.size)")
+                    dev.send(dev.hello)                 // the pad reloads and says hello again
+                    dev.send("PROFILE meet MEET")
+                } else {
+                    dev.send("ERR PUT check failed")
+                }
+            default:
+                return false
+            }
+            return true
+        }
+    }
+
+    static func serialSyncTests(_ tmp: URL) async {
+        check(CRC32.checksum(Data("123456789".utf8)) == 0xCBF4_3926, "CRC-32 check value")
+        guard let dev = FakeDevice() else { check(false, "openpty"); return }
+        defer { dev.close() }
+        let fs = FakePadFS()
+        dev.hello = "CUTPAD 2 test-fw 15 FS"
+        dev.handler = { [unowned dev] line in fs.handle(line, dev) }
+        var padDoc = ProfileStore.bundledDefault()
+        padDoc.profiles[0].name = "SERIAL"
+        fs.file = try? ProfileCoding.compact(padDoc)
+        let defs = UserDefaults(suiteName: "cutpad-selftest-ss-\(getpid())")!
+        defs.removePersistentDomain(forName: "cutpad-selftest-ss-\(getpid())")
+        let store = ProfileStore(fileURL: tmp.appendingPathComponent("ss/profiles.json"))
+        let link = DeviceLink(portOverride: dev.slavePath)
+        let sync = DeviceSync(driveOverride: tmp.appendingPathComponent("ss/nodrive"))
+        let model = AppModel(store: store, link: link, meeting: MeetingMonitor(), sync: sync,
+                             bridge: MeetingBridge(port: 1), output: OutputVolumeMonitor(), defaults: defs)
+        model.start(startMeetingMonitor: false, startBridge: false, startOutputMonitor: false)
+        defer { link.stop() }
+
+        check(await waitUntil(3) { link.fileTransfer && sync.reachable }, "FS hello → GET → pad copy known",
+              "fs \(link.fileTransfer) state \(sync.state)")
+        check(sync.viaSerial && sync.driveURL == nil && sync.locationText.contains("serial"), "sync goes over serial")
+        // Unedited local default → the pad's copy (read over serial) is imported, as with a drive.
+        check(await waitUntil(3) { store.doc.profiles.first?.name == "SERIAL" }, "pad copy over serial auto-imported",
+              "\(model.deviceProfiles)")
+        check(await waitUntil(2) { sync.state == .inSync }, "in sync after import", "\(sync.state)")
+
+        // Edit and apply: PUT reaches the pad with the compact pad copy (enabled profiles only).
+        store.doc.profiles[0].name = "APPLIED"
+        if store.doc.profiles.count > 1 { store.doc.profiles[1].enabled = false }
+        store.saveNow()
+        check(sync.state == .differs && model.canSync, "edit → differs, can sync", "\(sync.state)")
+        model.syncNow()
+        check(model.lastSyncError == nil, "syncNow over serial: no error", model.lastSyncError ?? "")
+        check(await waitUntil(3) { fs.puts == 1 }, "pad received one PUT")
+        let want = try? ProfileCoding.compact(store.doc.padDoc)
+        check(fs.file == want, "pad file == compact pad copy (disabled profile left out)")
+        check(await waitUntil(3) { !sync.syncing && sync.state == .inSync && sync.reachable }, "in sync again after the pad reloads",
+              "\(sync.state) syncing \(sync.syncing)")
+        check(dev.lines.filter { $0 == "GET" }.count >= 2, "pad copy fetched again after its reload")
+        model.syncNow()
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        check(fs.puts == 1, "unchanged → no second PUT (no needless pad reload)")
+        check(dev.lines.contains { $0.hasPrefix("PUTD ") && $0.count <= 5 + 512 }, "PUTD lines ≤ 384 bytes of data")
+
+        // The pad refuses: error shown, copy re-read, still differs.
+        store.doc.profiles[0].name = "REFUSED"; store.saveNow()
+        fs.refuse = "check failed"
+        model.syncNow()
+        check(await waitUntil(3) { model.lastSyncError?.contains("check failed") ?? false }, "ERR PUT → sync error shown",
+              model.lastSyncError ?? "nil")
+        check(await waitUntil(3) { sync.state == .differs && !sync.syncing }, "after a refused PUT the pad copy differs", "\(sync.state)")
+        fs.refuse = nil
+
+        // A pad with no profiles.json: missing, and a sync writes it.
+        fs.file = nil
+        link.send("HELLO")
+        check(await waitUntil(3) { sync.state == .missing }, "FILE NONE → missing", "\(sync.state)")
+        model.syncNow()
+        check(await waitUntil(3) { fs.file == (try? ProfileCoding.compact(store.doc.padDoc)) }, "sync writes a pad with no file")
+
+        // Old firmware (no FS) and no drive: not reachable, nothing sent.
+        dev.hello = "CUTPAD 2 test-fw 15"
+        link.send("HELLO")
+        check(await waitUntil(3) { !link.fileTransfer && !sync.reachable && sync.state == .noDrive }, "no FS, no drive → not reachable",
+              "\(sync.state)")
+        check(!model.canSync, "no FS, no drive → can't sync")
+
+        // Show drive
+        link.showDrive()
+        check(await waitUntil(2) { dev.lines.contains("DRIVE") }, "Show CIRCUITPY Drive sends DRIVE")
     }
 
     // MARK: Protocol (pty fake device)
@@ -288,6 +409,10 @@ enum SelfTest {
         private let lock = NSLock()
         private var _lines: [String] = []
         var lines: [String] { lock.lock(); defer { lock.unlock() }; return _lines }
+        /// Reply to HELLO (a pad with a hidden drive adds ` FS`).
+        var hello = "CUTPAD 2 test-fw 15"
+        /// Extra line handling (runs on the fake device's queue); true = handled.
+        var handler: ((String) -> Bool)?
 
         init?() {
             var m: Int32 = 0, s: Int32 = 0
@@ -309,7 +434,8 @@ enum SelfTest {
                 let line = String(decoding: buf[buf.startIndex..<nl], as: UTF8.self)
                 buf.removeSubrange(buf.startIndex...nl)
                 lock.lock(); _lines.append(line); lock.unlock()
-                if line == "HELLO" { send("CUTPAD 2 test-fw 15"); send("PROFILE meet MEET") }
+                if let h = handler, h(line) { continue }
+                if line == "HELLO" { send(hello); send("PROFILE meet MEET") }
             }
         }
         func send(_ s: String) {

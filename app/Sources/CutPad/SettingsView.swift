@@ -90,7 +90,7 @@ struct GeneralSettings: View {
                 Toggle("Send changes to the pad automatically", isOn: $model.autoSync)
                 LabeledContent("Now") { SyncStatusView() }
             } footer: {
-                Footnote("Off (the default): your edits are saved on this Mac and go to the pad when you click Apply to Pad in the toolbar (⌘S) or Apply Changes to Pad in the menu bar. On: CutPad sends them a moment after you stop editing. Each send copies the profiles to the pad's CIRCUITPY drive, and the pad restarts its code for a second to load them.")
+                Footnote("Off (the default): your edits are saved on this Mac and go to the pad when you click Apply to Pad in the toolbar (⌘S) or Apply Changes to Pad in the menu bar. On: CutPad sends them a moment after you stop editing. Each send copies the profiles to the pad over USB, and the pad restarts its code for a moment to load them.")
             }
             Section {
                 Toggle("Press a key on the pad to select it in the editor", isOn: $pressToSelect)
@@ -379,7 +379,7 @@ struct DeviceSettings: View {
 
     var body: some View {
         Form {
-            Section("Pad") {
+            Section {
                 LabeledContent("Status") {
                     HStack(spacing: 6) {
                         Circle().fill(link.connected ? Color.green : (link.portOpen ? .yellow : .gray)).frame(width: 8, height: 8)
@@ -389,14 +389,19 @@ struct DeviceSettings: View {
                 }
                 LabeledContent("Firmware", value: link.firmwareVersion ?? "—")
                 LabeledContent("Showing", value: model.currentDeviceProfile?.name ?? link.currentProfileName ?? "—")
-                LabeledContent("Drive", value: sync.driveURL?.lastPathComponent ?? "Not mounted")
+                LabeledContent("Profiles sent via", value: sync.locationText)
                 HStack {
                     Button("Reload Pad") { link.reload() }
                         .disabled(!link.connected)
                         .help("Restarts the pad's code, like unplugging it")
                     Button("Reconnect") { link.connectIfNeeded(); link.send("HELLO") }
+                    Button("Show CIRCUITPY Drive") { link.showDrive() }
+                        .disabled(!link.connected || !link.fileTransfer)
+                        .help("Restarts the pad with its CIRCUITPY drive visible, for firmware updates. Unplug or reset the pad to hide it again.")
                     Spacer()
                 }
+            } header: { Text("Pad") } footer: {
+                Footnote("The pad keeps its CIRCUITPY drive hidden, so macOS doesn't mount a disk; CutPad sends profiles over USB. To update the firmware, click Show CIRCUITPY Drive (or hold the knob down while plugging the pad in); the drive stays until the pad is unplugged.")
             }
             Section("Profiles on the pad") {
                 LabeledContent("Sync") { SyncStatusView() }

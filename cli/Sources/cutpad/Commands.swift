@@ -421,6 +421,12 @@ enum Commands {
             c.emit(r, "Pad switched to \(a.pos[0]).")
         },
 
+        Command(path: ["drive"], usage: "drive", summary: "Show the pad's CIRCUITPY drive (for firmware updates) until it is unplugged.",
+                details: "The pad normally hides its drive and gets profiles over USB serial. This restarts it with the drive mounted;\nunplug or reset the pad to hide it again. Holding the knob down while plugging in does the same.\n\nExample:\n  cutpad drive", minPos: 0, maxPos: 0) { _, c in
+            let r = try c.call("pad.drive", .object([]))
+            c.emit(r, "The pad restarts with its CIRCUITPY drive shown. Unplug or reset it to hide the drive again.")
+        },
+
         Command(path: ["settings"], usage: "settings [get] | settings set key=value…",
                 summary: "Show or change global settings (brightness, knob timing, knob picker, fallback profile, meetings, screen sleep and screensaver).",
                 details: """
@@ -570,7 +576,7 @@ enum Commands {
         ("Look", ["status", "profiles", "profile show", "key show", "presets", "apps", "validate"]),
         ("Profiles", ["profile create", "profile set", "profile put", "profile rename", "profile move", "profile delete"]),
         ("Keys and knob", ["key set", "knob set", "key clear", "key swap"]),
-        ("Pad", ["show", "sync", "settings"]),
+        ("Pad", ["show", "sync", "settings", "drive"]),
         ("Files and history", ["export", "import", "undo"]),
         ("Other", ["raw", "mcp", "version"]),
     ]

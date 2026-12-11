@@ -159,7 +159,9 @@ final class AppModel: ObservableObject {
             self.lastBinds = [:]
             self.lastSentPin = .none
             self.updatePin(force: true)
-            self.padAppeared()
+            // A (re)started pad: fetch its copy again (padAppeared runs when it arrives). The last
+            // known copy stays meanwhile, so a reload after Apply doesn't flash "not connected".
+            if self.link.fileTransfer { self.link.requestFile() } else { self.sync.forgetSerialCopy(doc: self.store.doc); self.padAppeared() }
         }
         link.onProfile = { [weak self] _ in
             guard let self else { return }
@@ -170,6 +172,24 @@ final class AppModel: ObservableObject {
             self.pushValue(force: true)
         }
         link.onRun = { [weak self] action, raw in self?.run(action, raw: raw) }
+        // Pads that hide their drive (§3 `FS`): profiles go over serial.
+        sync.link = link
+        link.onFile = { [weak self] data in
+            guard let self else { return }
+            let was = self.sync.reachable
+            self.sync.received(data, doc: self.store.doc)
+            // First copy: the $reachable sink runs padAppeared. A re-read (the pad reloaded): run it here.
+            if was { self.padAppeared() }
+        }
+        link.onPut = { [weak self] err in
+            guard let self else { return }
+            self.sync.putFinished(err)
+            if let err {
+                self.lastSyncError = "The pad refused the profiles: \(err)"
+                self.link.append(.error, "Sync failed: \(err)")
+            }
+            self.updateSyncStatus()
+        }
 
         meeting.$micMuted.removeDuplicates().dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.pushBinds() } }
@@ -186,7 +206,7 @@ final class AppModel: ObservableObject {
             .sink { [weak self] _ in DispatchQueue.main.async { self?.pushBinds(); self?.pushValue() } }
             .store(in: &bag)
         // Drive (re)mounted → compare its profiles with ours.
-        sync.$driveURL.map { $0 != nil }.removeDuplicates().dropFirst()
+        sync.$reachable.removeDuplicates().dropFirst()
             .sink { [weak self] mounted in
                 guard mounted else { self?.deviceProfiles = .unknown; self?.updateSyncStatus(); return }
                 DispatchQueue.main.async { self?.padAppeared() }
@@ -229,7 +249,13 @@ final class AppModel: ObservableObject {
             .sink { [weak self] _ in DispatchQueue.main.async { self?.updateSyncStatus() } }
             .store(in: &bag)
         link.$connected.removeDuplicates().dropFirst()
-            .sink { [weak self] _ in DispatchQueue.main.async { self?.updateSyncStatus() } }
+            .sink { [weak self] up in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if !up { self.sync.forgetSerialCopy(doc: self.store.doc) }   // unplugged: copy unknown
+                    self.updateSyncStatus()
+                }
+            }
             .store(in: &bag)
     }
 
@@ -475,7 +501,7 @@ final class AppModel: ObservableObject {
 
     // MARK: Sync
 
-    var canSync: Bool { sync.driveURL != nil && !store.hasErrors }
+    var canSync: Bool { sync.reachable && !store.hasErrors }
 
     func syncNow() {
         autoSyncWork?.cancel(); autoSyncWork = nil
@@ -486,11 +512,11 @@ final class AppModel: ObservableObject {
             return
         }
         do {
-            let url = try sync.sync(doc: store.doc)
+            let whereTo = try sync.sync(doc: store.doc)
             lastSyncError = nil
             pendingSync = false
             deviceProfiles = .same
-            link.append(.info, "Synced \(url.path)")
+            link.append(.info, "Synced to \(whereTo)")
         } catch {
             lastSyncError = error.localizedDescription
             link.append(.error, "Sync failed: \(error.localizedDescription)")
@@ -532,7 +558,7 @@ final class AppModel: ObservableObject {
         guard !store.hasErrors else { return }                    // "Fix N problems to sync"
         if case .differs = deviceProfiles { return }              // the user picks Import or Send
         sync.refresh(doc: store.doc)
-        guard sync.driveURL != nil else { return }                 // synced when the pad appears
+        guard sync.reachable else { return }                 // synced when the pad appears
         if sync.state == .inSync { pendingSync = false; return }
         syncNow()
     }
@@ -542,13 +568,13 @@ final class AppModel: ObservableObject {
     func padAppeared() {
         sync.refresh(doc: store.doc)
         defer { updateSyncStatus() }
-        if autoSync, pendingSync, sync.driveURL != nil {
+        if autoSync, pendingSync, sync.reachable {
             // Our edits win (the Mac copy is the source of truth); never import over them.
             if !store.hasErrors { syncNow() }
             return
         }
         checkDeviceProfiles()
-        if autoSync, sync.driveURL != nil, !store.hasErrors, sync.state == .missing { syncNow() }
+        if autoSync, sync.reachable, !store.hasErrors, sync.state == .missing { syncNow() }
     }
 
     func updateSyncStatus() {
@@ -560,7 +586,7 @@ final class AppModel: ObservableObject {
         if case .differs = deviceProfiles { return .conflict }
         let errs = store.errors.count
         if errs > 0, pendingSync || sync.state != .inSync { return .blocked(errs) }
-        guard sync.driveURL != nil else {
+        guard sync.reachable else {
             if pendingSync { return autoSync ? .waitingForPad(padOnline: link.connected) : .noPad(padOnline: link.connected) }
             return .noPad(padOnline: link.connected)
         }
