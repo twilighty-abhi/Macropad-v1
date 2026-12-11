@@ -545,15 +545,20 @@ enum SelfTest {
 
         // Spinning: 40 changes in ~0.4 s → throttled to ~10/s, final value always sent.
         n = dev.lines.count
+        let spinStart = Date()
         for i in 0..<40 {
             output.inject(volume: Float(i) / 100, muted: false)
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         output.inject(volume: 0.77, muted: false)
+        let spinSeconds = Date().timeIntervalSince(spinStart)
         check(await waitUntil(2) { since(n).last { $0.hasPrefix("VALUE") } == "VALUE 77 VOL 77%" }, "final VALUE after spin is sent",
               since(n).filter { $0.hasPrefix("VALUE") }.joined(separator: " | "))
         let count = since(n).filter { $0.hasPrefix("VALUE") }.count
-        check(count >= 2 && count <= 9, "VALUE throttled while spinning (\(count) lines for 41 changes)")
+        // ~10 lines/s while spinning (+2 for the first and final value); slow CI runners spin longer.
+        let maxLines = Int(spinSeconds * 10) + 4
+        check(count >= 2 && count <= maxLines && count < 41,
+              "VALUE throttled while spinning (\(count) lines for 41 changes in \(String(format: "%.2f", spinSeconds)) s, max \(maxLines))")
 
         n = dev.lines.count
         output.inject(volume: nil, muted: false)
