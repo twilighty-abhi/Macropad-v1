@@ -29,9 +29,10 @@ enum BridgeText {
         var c: [URL] = []
         if let p = ProcessInfo.processInfo.environment["CUTPAD_EXTENSION_DIR"] { c.append(URL(fileURLWithPath: p)) }
         if let r = Bundle.main.resourceURL { c.append(r.appendingPathComponent("extension")) }
-        // Sources/CutPad/BridgeViews.swift -> repo/extension
+        #if DEBUG   // running from source: Sources/CutPad/BridgeViews.swift -> repo/extension (no source paths in release builds)
         c.append(URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("extension"))
+        #endif
         var isDir: ObjCBool = false
         return c.first { FileManager.default.fileExists(atPath: $0.path, isDirectory: &isDir) && isDir.boolValue }
     }

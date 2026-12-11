@@ -73,8 +73,10 @@ final class ProfileStore: ObservableObject {
             candidates.append(d.appendingPathComponent(bundleName).appendingPathComponent("Contents/Resources/profiles.default.json"))
         }
         // Source tree fallback (development): <file>/../Resources and repo spec/.
+        #if DEBUG   // no source paths in release builds
         let src = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         candidates.append(src.appendingPathComponent("Resources/profiles.default.json"))
+        #endif
         return candidates.first { fm.fileExists(atPath: $0.path) }
     }
 

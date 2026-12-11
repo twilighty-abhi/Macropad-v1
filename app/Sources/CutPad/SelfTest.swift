@@ -70,9 +70,14 @@ enum SelfTest {
 
     static var specURL: URL {
         if let p = ProcessInfo.processInfo.environment["CUTPAD_SPEC_DEFAULT"] { return URL(fileURLWithPath: p) }
-        // Sources/CutPad/SelfTest.swift -> repo/spec/profiles.default.json
+        #if DEBUG   // Sources/CutPad/SelfTest.swift -> repo/spec/profiles.default.json
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("spec/profiles.default.json")
+        #else       // release builds hold no source paths: relative to the current folder (app/ or the repo)
+        let fm = FileManager.default
+        return ["../spec/profiles.default.json", "spec/profiles.default.json"].map { URL(fileURLWithPath: $0) }
+            .first { fm.fileExists(atPath: $0.path) } ?? URL(fileURLWithPath: "../spec/profiles.default.json")
+        #endif
     }
 
     static func jsonEqual(_ a: Data, _ b: Data) -> Bool {
