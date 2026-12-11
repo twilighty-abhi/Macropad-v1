@@ -37,6 +37,18 @@ done
 
 `part` can also be `preview`, `exploded`, `cutaway` (with `cut_x`) or `parts`.
 
+## Faceplate styles
+
+`top_style` in `cutpad_case.scad` picks one of three faceplates. They all fit the same shell, knob and OLED test piece.
+
+| Style | Look | STL |
+|---|---|---|
+| `well` (default) | Keys and knob sit in recessed wells; screen flush with the top | `stl/cutpad_top.stl` |
+| `floating` | Flat top; keycaps float above it and the knob sits on the surface. Cleanest look, easy to wipe | `stl/styles/cutpad_top_floating.stl` |
+| `deck` | A 5 mm raised rim around a recessed deck that holds keys, knob and screen | `stl/styles/cutpad_top_deck.stl` |
+
+Renders are in `renders/styles/`.
+
 ## Parts
 
 - 6 × MX-style switches and 1u keycaps

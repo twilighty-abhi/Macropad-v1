@@ -20,6 +20,15 @@
 part = "preview"; // [preview, exploded, cutaway, parts, top, bottom, knob, oled_test]
 cut_x = 21;        // section position for "cutaway"
 
+/* [Faceplate style] */
+// well:     keys and knob sit in recessed wells, screen flush with the top (original look)
+// floating: flat top, switches clip into the top surface so the keycaps float above it;
+//           knob sits on the surface too. Easiest to clean, most modern look
+// deck:     a raised 5 mm rim round a recessed deck; keys, knob and screen all sit on the deck
+top_style   = "well"; // [well, floating, deck]
+deck_depth  = 2.5;    // deck style: how far the deck sits below the rim
+deck_rim    = 5;      // deck style: rim width
+
 /* [Overall] */
 tilt        = 12;     // faceplate angle toward the user, degrees
 plate_w     = 100;    // faceplate width  (X)
@@ -93,6 +102,9 @@ key_well_d  = sw_rows * sw_pitch + 2 * well_margin;
 knob_well_d = knob_d + 2 * knob_well_clear;
 mag_pos = [for (sx = [-1, 1], sy = [-1, 1])
            [sx * (plate_w / 2 - mag_inset), sy * (plate_d / 2 - mag_inset)]];
+// plate-space Z of the faceplate surface the screen is flush with, and of the switch/encoder plates
+surf_z    = top_style == "deck" ? top_t - deck_depth : top_t;
+sw_plate_z = top_style == "floating" ? top_t - skin : 0;   // bottom face of the switch plate
 function sw_pos(c, r) = [(c - (sw_cols - 1) / 2) * sw_pitch,
                          sw_center_y + (r - (sw_rows - 1) / 2) * sw_pitch];
 
@@ -111,16 +123,29 @@ module top_part() {
             linear_extrude(top_t - 1) rrect(plate_w, plate_d, corner_r);
             translate([0, 0, top_t - 1]) linear_extrude(1) rrect(plate_w - 2, plate_d - 2, corner_r - 1);
         }
-        // keycap well over the switch block, then the switch cutouts through the skin
-        translate([0, sw_center_y, skin]) linear_extrude(top_t) rrect(key_well_w, key_well_d, 2);
+        // deck style: recess everything inside the rim
+        if (top_style == "deck")
+            translate([0, 0, surf_z]) linear_extrude(top_t)
+                rrect(plate_w - 2 * deck_rim, plate_d - 2 * deck_rim, max(1, corner_r - deck_rim));
+        if (top_style == "floating") {
+            // switch block: hollow from below, leaving a 1.5 mm plate at the top surface
+            translate([0, sw_center_y, -eps]) linear_extrude(sw_plate_z + eps)
+                rrect(key_well_w, key_well_d, 2);
+            // encoder body pocket from below, bushing goes through a 1.5 mm skin
+            translate([enc_x, enc_y, -eps]) linear_extrude(top_t - skin + eps)
+                rrect(16, 16, 1.5);
+        } else {
+            // keycap well over the switch block (switch plate at the bottom)
+            translate([0, sw_center_y, skin]) linear_extrude(top_t) rrect(key_well_w, key_well_d, 2);
+            // knob well
+            translate([enc_x, enc_y, skin]) cylinder(d = knob_well_d, h = top_t);
+        }
         for (c = [0 : sw_cols - 1], r = [0 : sw_rows - 1])
-            translate([each sw_pos(c, r), -eps]) linear_extrude(skin + 2 * eps)
+            translate([each sw_pos(c, r), sw_plate_z - eps]) linear_extrude(skin + 2 * eps)
                 square(sw_hole, center = true);
-        // encoder: bushing hole + knob well
         translate([enc_x, enc_y, -eps]) cylinder(d = enc_hole, h = top_t + 1);
-        translate([enc_x, enc_y, skin]) cylinder(d = knob_well_d, h = top_t);
         // OLED: PCB pocket from below up to the cover skin, glass-sized opening through it
-        translate([oled_x, oled_y, -eps]) linear_extrude(top_t - oled_glass_t + eps)
+        translate([oled_x, oled_y, -eps]) linear_extrude(surf_z - oled_glass_t + eps)
             square([oled_pcb_w, oled_pcb_d], center = true);
         translate([oled_x, oled_y + oled_glass_dy, -eps]) linear_extrude(top_t + 1)
             rrect(oled_glass_w, oled_glass_d, 0.6);
@@ -215,13 +240,14 @@ module knob() {
 module dummies(plate = true, xiao = true) {
     if (plate) on_plate() {
         for (c = [0 : sw_cols - 1], r = [0 : sw_rows - 1]) translate([each sw_pos(c, r), 0]) {
-            color("#333") translate([0, 0, -5]) linear_extrude(5) square(13.9, center = true);
-            color("#ddd") translate([0, 0, skin + 5.6]) linear_extrude(7.5, scale = 0.75) square(18, center = true);
+            color("#333") translate([0, 0, sw_plate_z - 5]) linear_extrude(5) square(13.9, center = true);
+            color("#ddd") translate([0, 0, sw_plate_z + skin + 5.6]) linear_extrude(7.5, scale = 0.75) square(18, center = true);
         }
-        color("#123") translate([oled_x, oled_y, top_t - oled_glass_t - 1.6]) linear_extrude(1.6) square([27.3, 27.8], center = true);
-        color("#0af") translate([oled_x, oled_y + oled_glass_dy, top_t - oled_glass_t]) linear_extrude(oled_glass_t) square([26.7, 19.3], center = true);
-        color("#888") translate([enc_x, enc_y, -6.5]) linear_extrude(6.5) square([12, 12.5], center = true);
-        color("#444") translate([enc_x, enc_y, skin + 2.5]) knob();
+        color("#123") translate([oled_x, oled_y, surf_z - oled_glass_t - 1.6]) linear_extrude(1.6) square([27.3, 27.8], center = true);
+        color("#0af") translate([oled_x, oled_y + oled_glass_dy, surf_z - oled_glass_t]) linear_extrude(oled_glass_t) square([26.7, 19.3], center = true);
+        enc_mount = top_style == "floating" ? top_t - skin : 0;
+        color("#888") translate([enc_x, enc_y, enc_mount - 6.5]) linear_extrude(6.5) square([12, 12.5], center = true);
+        color("#444") translate([enc_x, enc_y, top_style == "floating" ? top_t + 1 : skin + 2.5]) knob();
     }
     if (xiao) color("#2a6") translate([0, depth_world - wall - xiao_l / 2 - 0.2, floor_t + xiao_standoff])
         linear_extrude(1) square([17.5, 21], center = true);
