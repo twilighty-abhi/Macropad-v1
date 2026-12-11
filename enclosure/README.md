@@ -69,6 +69,12 @@ was printed in ASA.
 
 ## Check before printing
 
+Print `stl/cutpad_oled_test.stl` first (35.6 × 36.1 × 3.4 mm, about 17 layers at 0.2 mm, face-down,
+no supports). It is the screen corner of the faceplate with the same glass opening and PCB pocket.
+Push the OLED in from the back: the glass should sit in the opening and the PCB should sit snug in
+the pocket. If it's off, change `oled_glass_*`, `oled_pcb_*` or `oled_glass_dy`
+and export the test again with `openscad -D 'part="oled_test"' -o stl/cutpad_oled_test.stl cutpad_case.scad`.
+
 Most parameters reuse dimensions that already fit these parts. The ones that vary between
 suppliers:
 

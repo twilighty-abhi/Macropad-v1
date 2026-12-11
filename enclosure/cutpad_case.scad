@@ -17,7 +17,7 @@
 // the front edge. World Y=0 is the front edge of the case, the floor is at Z=0.
 
 /* [What to render] */
-part = "preview"; // [preview, exploded, cutaway, parts, top, bottom, knob]
+part = "preview"; // [preview, exploded, cutaway, parts, top, bottom, knob, oled_test]
 cut_x = 21;        // section position for "cutaway"
 
 /* [Overall] */
@@ -227,8 +227,27 @@ module dummies(plate = true, xiao = true) {
         linear_extrude(1) square([17.5, 21], center = true);
 }
 
+// OLED fit test: just the screen corner of the faceplate, cut thin so it prints in a few
+// minutes. Same opening and pocket as top_part(), but the pocket is only deep enough to
+// hold the PCB (instead of the full faceplate depth). Printed face-down like the faceplate.
+test_pocket = 2.0;   // pocket depth for the test (PCB is ~1.6)
+test_rim    = 4;     // frame around the PCB pocket
+module oled_test() {
+    h = oled_glass_t + test_pocket;
+    difference() {
+        linear_extrude(h) rrect(oled_pcb_w + 2 * test_rim, oled_pcb_d + 2 * test_rim, 2);
+        // glass opening through the skin (skin is on the bed)
+        translate([0, -oled_glass_dy, -eps]) linear_extrude(h + 1)
+            rrect(oled_glass_w, oled_glass_d, 0.6);
+        // PCB pocket from the back
+        translate([0, 0, oled_glass_t]) linear_extrude(h)
+            square([oled_pcb_w, oled_pcb_d], center = true);
+    }
+}
+
 // ---------------------------------------------------------------- output
-if (part == "top") translate([0, 0, top_t]) rotate([180, 0, 0]) top_part();
+if (part == "oled_test") oled_test();
+else if (part == "top") translate([0, 0, top_t]) rotate([180, 0, 0]) top_part();
 else if (part == "parts") {   // all printable parts laid out
     translate([-60, 0, top_t]) rotate([180, 0, 0]) top_part();
     translate([60, -depth_world / 2, 0]) bottom_part();
