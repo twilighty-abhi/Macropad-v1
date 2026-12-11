@@ -31,7 +31,7 @@ CUTPAD is a Seeed XIAO RP2040 running CircuitPython, wired to six mechanical swi
 **CutPad.app (macOS 14+)**
 - Stream-Deck-style editor: pick a key on a picture of the pad, edit it, and **drag actions from a searchable library** of about 280 presets (media, system, apps, websites, meetings, editing apps and more).
 - Profiles follow the frontmost app (DaVinci Resolve, darktable, Figma, VS Code, Xcode, browsers and so on), with a fallback for everything else.
-- **Auto-sync**: every change is written to the pad a moment later. Import and export profiles as `.cutpad` files.
+- **Apply to Pad**: edits collect on the Mac and go to the pad in one step when you click Apply to Pad (⌘S); automatic sending is optional. Import and export profiles as `.cutpad` files.
 - **Live mirroring**: the volume knob shows the real output level, MIC/CAM keys show the real mute and camera state.
 - Mac-side actions: open an app or URL, run a shell command, AppleScript or Shortcut, mute the mic, take a meeting screenshot.
 
@@ -157,7 +157,7 @@ Full key-by-key list: [docs/profiles.md](docs/profiles.md).
 - **Editor:** open it from the menu bar (**Open CutPad…** or **Edit Current Profile…**). Profiles are on the left, the pad in the middle, the action library on the right. Click a key or the knob (or press it on the pad) to edit its label, action, hold + turn scrub, double-tap confirm and live label. **Test** runs the action on your Mac.
 - **Library:** search about 280 actions, knob presets and profile templates. **Drag** one onto a key or the knob, or double-click to put it on the selected slot.
 - **New profiles** start from a template (blank, copy of the current one, generic app, media, video editing, meeting and more) and can be bound to any installed app.
-- **Auto-sync:** changes are saved and sent to the pad automatically; the toolbar shows the sync state. Turn it off in Settings if you'd rather sync by hand.
+- **Apply to Pad:** changes are saved on the Mac as you edit; the toolbar's **Apply to Pad** button (⌘S) sends them to the pad. Turn on automatic sending in Settings › General if you prefer.
 - **Share and back up:** export profiles as a `.cutpad` file and import them on another Mac.
 
 Settings, meeting mode and permissions are covered in [docs/app.md](docs/app.md); the profile format in [docs/profiles.md](docs/profiles.md).

@@ -78,7 +78,7 @@ Shows whether the pad is connected, which profile it shows and the sync state, p
 
 - **New profile:** choose the app it's for (or "any app, by hand"), then a starting layout: Blank, Copy of the current profile, Generic App, Media Control, Video Editing, Meeting, Browser, Coding, AI Agent or Photo Culling.
 - **Undo** works for editor changes and for changes made through the CLI or MCP.
-- **Auto-sync:** a moment after you stop editing, CutPad writes your profiles to the pad's CIRCUITPY drive and the pad reloads them (about a second). If the pad is unplugged, changes go out when it's back. The toolbar shows the sync state.
+- **Apply to Pad:** edits are saved on the Mac right away, but go to the pad only when you click **Apply to Pad** in the toolbar (⌘S), or **Apply Changes to Pad** in the menu bar. CutPad then writes your profiles to the pad's CIRCUITPY drive and the pad reloads them (about a second). Settings › General › "Send changes to the pad automatically" brings back automatic sending (off by default).
 
 ### Actions
 
@@ -100,7 +100,7 @@ Pad-side actions work without the app. Mac-side actions need CutPad running; oth
 
 | Tab | What's there |
 |---|---|
-| General | Launch at login, auto-sync, press-a-key-to-select, open the Setup checklist |
+| General | Launch at login, automatic sending (off; use Apply to Pad), press-a-key-to-select, open the Setup checklist |
 | Meetings | Switch to a meeting profile during calls, which profile for which call website, browser extension status |
 | Pad | LED brightness, fast-spin threshold, knob tap time, double-click speed (150–800 ms, default 300), profile for apps without their own, and the screen (below) |
 | Device | Connection, firmware version, Reload Pad, Sync Now, import and export `.cutpad` files, the serial log, Restore Default Profiles |

@@ -97,7 +97,7 @@ extension SelfTest {
     // MARK: Auto-sync
 
     static func autoSyncTests(_ tmp: URL) async {
-        // Migration: never set → on; explicitly off stays off.
+        // Default off; an explicit choice is kept.
         let suite = "cutpad-selftest-as-\(getpid())"
         let defs = UserDefaults(suiteName: suite)!
         defs.removePersistentDomain(forName: suite)
@@ -106,6 +106,16 @@ extension SelfTest {
         defsOff.removePersistentDomain(forName: suiteOff)
         defsOff.set(false, forKey: AppModel.autoSyncKey)
         defer { defs.removePersistentDomain(forName: suite); defsOff.removePersistentDomain(forName: suiteOff) }
+        let suiteNew = suite + "-new"
+        let defsNew = UserDefaults(suiteName: suiteNew)!
+        defsNew.removePersistentDomain(forName: suiteNew)
+        defer { defsNew.removePersistentDomain(forName: suiteNew) }
+        let fresh = AppModel(store: ProfileStore(fileURL: tmp.appendingPathComponent("as/new/profiles.json")),
+                             link: DeviceLink(portOverride: "/nonexistent"), meeting: MeetingMonitor(),
+                             sync: DeviceSync(driveOverride: tmp.appendingPathComponent("as/nodrive")),
+                             bridge: MeetingBridge(port: 1), output: OutputVolumeMonitor(), defaults: defsNew)
+        check(!fresh.autoSync, "auto-sync: off by default (changes wait for Apply to Pad)")
+        defs.set(true, forKey: AppModel.autoSyncKey)   // the rest of these tests exercise auto-sync on
 
         let off = AppModel(store: ProfileStore(fileURL: tmp.appendingPathComponent("as/off/profiles.json")),
                            link: DeviceLink(portOverride: "/nonexistent"), meeting: MeetingMonitor(),
@@ -122,7 +132,7 @@ extension SelfTest {
         model.autoSyncDelay = 0.3
         model.start(startMeetingMonitor: false, startBridge: false, startOutputMonitor: false)
         defer { model.link.stop() }
-        check(model.autoSync, "auto-sync: on by default (never set)")
+        check(model.autoSync, "auto-sync: explicit on is kept")
         check(model.syncStatus == .noPad(padOnline: false), "auto-sync: no pad, nothing pending → Pad not connected", "\(model.syncStatus)")
 
         // Edit with the pad away → waits for it.

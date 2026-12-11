@@ -90,7 +90,7 @@ struct GeneralSettings: View {
                 Toggle("Send changes to the pad automatically", isOn: $model.autoSync)
                 LabeledContent("Now") { SyncStatusView() }
             } footer: {
-                Footnote("A moment after you stop editing, CutPad copies your profiles to the pad (its CIRCUITPY drive). The pad restarts its code for a second to load them. If the pad is unplugged, changes are sent when it's back.")
+                Footnote("Off (the default): your edits are saved on this Mac and go to the pad when you click Apply to Pad in the toolbar (⌘S) or Apply Changes to Pad in the menu bar. On: CutPad sends them a moment after you stop editing. Each send copies the profiles to the pad's CIRCUITPY drive, and the pad restarts its code for a second to load them.")
             }
             Section {
                 Toggle("Press a key on the pad to select it in the editor", isOn: $pressToSelect)

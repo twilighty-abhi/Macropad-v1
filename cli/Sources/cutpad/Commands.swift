@@ -381,7 +381,7 @@ enum Commands {
             if !(r["errors"]?.array ?? []).isEmpty { throw ExitCode(1) }
         },
 
-        Command(path: ["sync"], usage: "sync [--no-wait]", summary: "Push the profiles to the pad now (normally automatic).",
+        Command(path: ["sync"], usage: "sync [--no-wait]", summary: "Apply edits to the pad now (the app's Apply to Pad; not automatic by default).",
                 details: "Example:\n  cutpad sync", flags: ["no-wait"]) { a, c in
             let r = try c.call("sync", .object([("wait", JSON(!a.has("no-wait")))]))
             let d = r["detail"]?.text ?? ""
@@ -563,7 +563,7 @@ enum Commands {
         s += """
 
             Slots: keys 1-6 in a 3×2 grid (1 2 3 / 4 5 6) plus the knob. Labels ≤6, toasts ≤10, uppercase ASCII.
-            Typical flow: status → profiles → profile show <id> → key set … → validate (sync is automatic).
+            Typical flow: status → profiles → profile show <id> → key set … → validate → sync (applies the edits to the pad).
 
             Examples:
               cutpad profile show desktop

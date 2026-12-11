@@ -126,7 +126,7 @@ struct MenuBarContent: View {
         case .conflict:
             Button("Use the Pad's Profiles") { model.importDeviceProfiles() }
             Button("Send This Mac's Profiles to the Pad") { model.sendProfilesToDevice() }
-        case .notSynced, .failed: Button("Sync Now") { model.syncNow() }.disabled(!model.canSync)
+        case .notSynced, .failed: Button("Apply Changes to Pad") { model.syncNow() }.disabled(!model.canSync)
         default: EmptyView()
         }
     }

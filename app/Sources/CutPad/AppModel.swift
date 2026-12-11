@@ -17,7 +17,8 @@ final class AppModel: ObservableObject {
     let sync: DeviceSync
     let defaults: UserDefaults
 
-    /// Zero-click sync: on by default. Only an explicit "off" (stored false) keeps it off.
+    /// Auto-sync: off by default, so edits collect until "Apply to Pad" (each pad write reloads it).
+    /// Stored under a new key so an old "on" from before this default changed is not carried over.
     @Published var autoSync: Bool {
         didSet {
             guard autoSync != oldValue else { return }
@@ -45,7 +46,7 @@ final class AppModel: ObservableObject {
         if store.fileURL == ProfileStore.defaultFileURL { return Self.pendingKey }
         return defaults === UserDefaults.standard ? nil : "\(Self.pendingKey):\(store.fileURL.path)"
     }
-    static let autoSyncKey = "autoSync"
+    static let autoSyncKey = "autoSyncOnChange"
     static let pendingKey = "sync.pending"
     /// Quiet time after the last edit before auto-sync writes the pad (each write restarts its code).
     var autoSyncDelay: TimeInterval = 1.5
@@ -92,7 +93,7 @@ final class AppModel: ObservableObject {
         self.output = output ?? OutputVolumeMonitor()
         self.defaults = defaults
         self.meeting.attach(bridge: self.bridge)
-        self.autoSync = defaults.object(forKey: Self.autoSyncKey) as? Bool ?? true
+        self.autoSync = defaults.object(forKey: Self.autoSyncKey) as? Bool ?? false
         wire()
         updateSyncStatus()
     }

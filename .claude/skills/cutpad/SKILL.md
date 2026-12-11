@@ -5,8 +5,8 @@ description: Configure the CutPad macropad (6 keys + knob + OLED) through CutPad
 
 # Configure CutPad with `cutpad`
 
-The `cutpad` CLI edits profiles in the running CutPad.app (it launches the app if needed). Changes save and sync
-to the pad automatically. Read `AGENTS.md` at the repo root for concepts, recipes and the full reference.
+The `cutpad` CLI edits profiles in the running CutPad.app (it launches the app if needed). Changes save on the Mac;
+finish a batch of edits with one `cutpad sync` to apply them to the pad (it is not automatic by default). Read `AGENTS.md` at the repo root for concepts, recipes and the full reference.
 If `cutpad` isn't on PATH, use `cli/.build/debug/cutpad` (build with `cd cli && swift build`) or
 `/Applications/CutPad.app/Contents/Helpers/cutpad`. If the `cutpad_*` MCP tools are available, they do the same.
 

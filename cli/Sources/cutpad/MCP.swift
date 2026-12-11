@@ -392,7 +392,7 @@ final class MCPServer {
                 return (Render.problems(r), r)
             },
             Tool(name: "cutpad_sync", title: "Sync to pad",
-                 description: "Push profiles to the pad now and wait for the result. Usually unnecessary: edits auto-sync.",
+                 description: "Apply the edits to the pad now (same as the app's Apply to Pad) and wait for the result. Edits are not sent automatically by default: call this once after a batch of changes.",
                  schema: S.schema([])) { _ in
                 let r = try self.ops.call("sync", .object([("wait", true)]))
                 return ("Sync: \(r["state"]?.text ?? "?") \(r["detail"]?.text ?? "")", r)
@@ -447,7 +447,7 @@ final class MCPServer {
     static let guideURI = "cutpad://guide"
 
     static let instructions = """
-        CutPad is a 6-key + knob macropad with an OLED. Profiles (one per app, auto-selected by the frontmost app's bundle ID) hold 6 keys in a 3x2 grid (slots 1 2 3 / 4 5 6) and a knob. Workflow: cutpad_status → cutpad_list_profiles → cutpad_get_profile → cutpad_set_key / cutpad_set_knob → cutpad_validate. Edits save and sync to the pad automatically; cutpad_undo reverts the last change. Labels ≤6 chars, toasts ≤10, knob label ≤7, profile names ≤10, uppercase ASCII. Read resource cutpad://guide for the full schema.
+        CutPad is a 6-key + knob macropad with an OLED. Profiles (one per app, auto-selected by the frontmost app's bundle ID) hold 6 keys in a 3x2 grid (slots 1 2 3 / 4 5 6) and a knob. Workflow: cutpad_status → cutpad_list_profiles → cutpad_get_profile → cutpad_set_key / cutpad_set_knob → cutpad_validate → cutpad_sync. Edits save on the Mac; call cutpad_sync once after a batch of edits to apply them to the pad (not automatic by default); cutpad_undo reverts the last change. Labels ≤6 chars, toasts ≤10, knob label ≤7, profile names ≤10, uppercase ASCII. Read resource cutpad://guide for the full schema.
         """
 
     static let guide = """

@@ -137,25 +137,40 @@ struct MainWindow: View {
     }
 }
 
-/// Toolbar pill: is the pad's copy of the profiles up to date (auto-sync is on by default).
+/// Toolbar: "Apply to Pad" while changes wait (auto-sync is off by default), else a status pill.
 struct SyncPill: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var sync: DeviceSync
     @EnvironmentObject var store: ProfileStore
 
     var body: some View {
-        Button { if model.canSync { model.syncNow() } } label: {
-            HStack(spacing: 5) {
-                if sync.syncing {
-                    ProgressView().controlSize(.mini)
-                } else {
-                    Circle().fill(color).frame(width: 7, height: 7)
-                }
-                Text(text).font(.callout)
+        if applyReady {
+            // Changes are waiting: one clear button pushes them to the pad (⌘S).
+            Button { model.syncNow() } label: {
+                Label("Apply to Pad", systemImage: "arrow.down.circle.fill")
             }
-            .padding(.horizontal, 4)
+            .buttonStyle(.borderedProminent)
+            .keyboardShortcut("s", modifiers: .command)
+            .help(help)
+        } else {
+            Button { if model.canSync { model.syncNow() } } label: {
+                HStack(spacing: 5) {
+                    if sync.syncing {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Circle().fill(color).frame(width: 7, height: 7)
+                    }
+                    Text(text).font(.callout)
+                }
+                .padding(.horizontal, 4)
+            }
+            .help(help)
         }
-        .help(help)
+    }
+
+    /// Auto-sync off, the pad's copy is out of date and a write is possible.
+    private var applyReady: Bool {
+        !model.autoSync && model.canSync && !sync.syncing && sync.state.needsSync
     }
 
     private var pending: Bool { sync.state.needsSync || store.dirty }
@@ -165,7 +180,7 @@ struct SyncPill: View {
         switch sync.state {
         case .noDrive: return "Pad drive not mounted"
         case .inSync: return store.dirty ? (model.autoSync ? "Saving…" : "Saved locally") : "Synced"
-        case .differs, .missing: return model.autoSync ? "Syncing soon" : "Sync to Pad"
+        case .differs, .missing: return model.autoSync ? "Syncing soon" : "Apply to Pad"
         case .error: return "Sync error"
         }
     }
@@ -182,7 +197,7 @@ struct SyncPill: View {
 
     private var help: String {
         var s = sync.state.title
-        s += model.autoSync ? "\nAuto-sync is on: changes are written to the pad shortly after you make them." : "\nAuto-sync is off: click to write the profiles to the pad."
+        s += model.autoSync ? "\nAuto-sync is on: changes are written to the pad shortly after you make them." : "\nChanges are kept on this Mac until you click Apply to Pad (⌘S). Turn on automatic sending in Settings › General."
         if let e = model.lastSyncError { s += "\n\(e)" }
         if let d = sync.lastSync { s += "\nLast sync: \(d.formatted(date: .omitted, time: .standard))" }
         return s

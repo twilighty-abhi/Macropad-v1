@@ -320,7 +320,7 @@ Error codes: -32601 unknown method, -32602 bad params, 1 not found, 2 validation
 (details = list of problems), 3 pad not connected, 4 busy/timeout.
 
 All edits go through the app's ProfileStore exactly like UI edits: the editor window updates
-live, changes autosave, and auto-sync pushes them to the pad (§1). Profile/key JSON uses the
+live and changes autosave on the Mac; they go to the pad on Apply to Pad / `sync` (auto-sync is an opt-in app setting) (§1). Profile/key JSON uses the
 §2 schema. Slots are `1`–`6` (B1..B6, row-major: 1 2 3 / 4 5 6) or `"knob"`.
 
 | Method | Params | Result |

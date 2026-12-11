@@ -3,7 +3,8 @@
 CutPad is a 6-key + knob macropad with a 128×64 OLED, driven by **CutPad.app** (macOS menu-bar app).
 Agents and scripts configure it with the **`cutpad` CLI** or its **MCP server** (`cutpad mcp`). Both talk to
 the running app over a local socket (spec/SPEC.md §9), so every edit goes through the app exactly like a UI edit:
-the editor updates live, changes autosave, and auto-sync pushes them to the pad.
+the editor updates live and changes autosave on the Mac. They reach the pad when the user clicks **Apply to Pad**,
+or when you run `cutpad sync` (auto-sync is off by default; each pad write reloads the pad for a second).
 
 ## Setup
 
@@ -27,7 +28,7 @@ the editor updates live, changes autosave, and auto-sync pushes them to the pad.
 | **Knob** | `label` ≤7; `turn.left/right` per detent; `fastLeft/fastRight` when spun fast (null = same); `press` = tap; `doublePress` = double press (null = none). Hold the knob + turn picks a profile (built in). |
 | **Actions** | key chord, media key, typed text, J/K/L shuttle, profile switch, multi-step, or a host action run by the Mac app: open app/URL, shell, AppleScript, Shortcuts, mic/meeting controls. |
 | **Screen** | Global settings guard the OLED against burn-in: `screenDimSec` (idle s before dimming, default 30), `screenSleepSec` (before the screensaver, 120), `screenOffSec` (before the panel turns off, 1800); 0 = never, keep dim ≤ sleep ≤ off. `screenSaver` `snake`\|`bounce`\|`stars`\|`life`\|`matrix`\|`pong`\|`lines`\|`fireworks`\|`cycle`\|`off`; `bootAnimation`, `ledSleep` (LED off while asleep) are true/false. A press while asleep only wakes the screen. The pad also sleeps when the Mac's display sleeps or locks. |
-| **Sync** | Automatic after every change. `cutpad sync` forces it; `cutpad validate` shows problems that block it. |
+| **Sync** | Not automatic by default: edits wait on the Mac until **Apply to Pad** (⌘S in the app) or `cutpad sync`. Finish a batch of edits with one `cutpad sync`; `cutpad validate` shows problems that block it. |
 
 Full JSON schema: spec/SPEC.md §2, or the MCP resource `cutpad://guide`.
 
@@ -37,7 +38,7 @@ Full JSON schema: spec/SPEC.md §2, or the MCP resource `cutpad://guide`.
 2. `cutpad profiles`: ids and app bindings.
 3. `cutpad profile show <id>`: the grid, so you don't overwrite a key the user relies on.
 4. `cutpad key set …` / `cutpad knob set …`: one slot at a time (prefer this to replacing profiles).
-5. `cutpad validate`: must report no errors.
+5. `cutpad validate`: must report no errors, then `cutpad sync` once to apply the batch to the pad.
 6. Tell the user what changed; `cutpad undo` reverts the last change.
 
 Look up rather than guess: `cutpad presets <words>` for library actions, `cutpad apps <name>` for bundle IDs.
