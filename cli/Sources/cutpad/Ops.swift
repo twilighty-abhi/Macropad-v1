@@ -220,7 +220,7 @@ final class Ops {
 /// both reach the app as the right JSON type with a helpful message when a value is off.
 /// Unknown keys pass through unchanged (the app validates them).
 enum Settings {
-    static let screenSavers = ["snake", "bounce", "stars", "off"]
+    static let screenSavers = ["snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks", "cycle", "off"]
     static let bools: Set<String> = ["autoMeeting", "bootAnimation", "ledSleep"]
     /// Integer settings and their allowed ranges (seconds for the screen timers, 0 = never).
     static let ints: [String: ClosedRange<Int>] = [

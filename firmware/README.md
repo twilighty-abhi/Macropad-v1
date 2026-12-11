@@ -7,14 +7,17 @@ CircuitPython 10.2.1 firmware for the Seeed XIAO RP2040 pad. The binding contrac
 
 | File | Goes to | What |
 |---|---|---|
-| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.2.0"`) |
+| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.4.0"`) |
+| `screensaver.mpy` | `CIRCUITPY/lib/` | Screensavers and boot animation, precompiled from `screensaver.py` |
+| `profile_loader.mpy` | `CIRCUITPY/lib/` | profiles.json streaming loader, precompiled from `profile_loader.py`; freed after boot |
+| `build_mpy.sh` | – | Rebuilds the `.mpy` files: `./build_mpy.sh /path/to/mpy-cross` (CircuitPython 10.x mpy-cross) |
 | `boot.py` | `CIRCUITPY/boot.py` | Enables the second USB serial port (`data`) used by the Mac app. Changing it needs a hard reset. |
 | `profiles.json` | `CIRCUITPY/profiles.json` | `spec/profiles.default.json` minified (`separators=(',',':')`) |
 
 Libraries used from `CIRCUITPY/lib`: `adafruit_displayio_ssd1306`, `adafruit_display_text`,
 `adafruit_hid` (`keyboard_layout_us` is loaded only when a `text` action first runs).
 
-Deploy: copy the three files to the drive, then run `sync`. Writing `code.py` or
+Deploy: copy `code.py`, `boot.py` and `profiles.json` to the drive and the two `.mpy` files to `lib/`, then run `sync`. The modules are precompiled because the pad runs out of RAM compiling one big `code.py`. Writing `code.py` or
 `profiles.json` triggers auto-reload. To regenerate `profiles.json`:
 
 ```sh

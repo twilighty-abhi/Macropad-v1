@@ -34,12 +34,27 @@ circup install adafruit_hid adafruit_displayio_ssd1306 adafruit_display_text neo
 |---|---|---|
 | `firmware/boot.py` | `CIRCUITPY/boot.py` | Enables a second USB serial port (`data`) for CutPad.app. The REPL console stays on the first port. |
 | `firmware/code.py` | `CIRCUITPY/code.py` | The firmware. |
+| `firmware/screensaver.mpy` | `CIRCUITPY/lib/screensaver.mpy` | Screensavers and the boot animation, precompiled. Without it the pad still works, but the panel just turns off at `screenSleepSec` and there's no boot animation. |
+| `firmware/profile_loader.mpy` | `CIRCUITPY/lib/profile_loader.mpy` | Reads and compiles `profiles.json` at boot, precompiled. Without it the pad uses its built-in `desktop` profile and reports `ERR`. |
 | `firmware/profiles.json` | `CIRCUITPY/profiles.json` | The factory profiles (a minified copy of `spec/profiles.default.json`). |
 
 ```sh
 cp firmware/boot.py firmware/code.py firmware/profiles.json /Volumes/CIRCUITPY/
+cp -X firmware/screensaver.mpy firmware/profile_loader.mpy /Volumes/CIRCUITPY/lib/
 sync
 ```
+
+The pad compiles `code.py` from source at every boot, and a larger `code.py` runs out of RAM while compiling. That's why the screensavers, the boot animation and the profile loader ship as `.mpy` bytecode in `lib/`. The loader is dropped from RAM again once the profiles are loaded.
+
+### Rebuilding the .mpy files
+
+After editing `firmware/screensaver.py` or `firmware/profile_loader.py`, rebuild them with Adafruit's `mpy-cross` for CircuitPython 10.x. Download the build for your OS from [Adafruit's mpy-cross listing](https://adafruit-circuit-python.s3.amazonaws.com/index.html?prefix=bin/mpy-cross/) (macOS: `macos/mpy-cross-macos-10.x.y-arm64`) and make it executable. Don't add it to the repo.
+
+```sh
+firmware/build_mpy.sh /path/to/mpy-cross     # or: MPY_CROSS=/path/to/mpy-cross firmware/build_mpy.sh
+```
+
+The script writes `firmware/screensaver.mpy` and `firmware/profile_loader.mpy`. Copy them to `CIRCUITPY/lib/` as shown above. An `.mpy` built by a different major version of CircuitPython fails to import, and the pad then runs without it.
 
 Then **unplug and replug the pad** (or press RESET). `boot.py` only runs on a hard reset; without it the app can't find the pad. Later changes to `code.py` or `profiles.json` reload automatically.
 
@@ -60,7 +75,7 @@ At power-up the pad plays a short CUTPAD animation (turn it off with `settings.b
 | Setting | Default | What happens |
 |---|---|---|
 | `screenDimSec` | 30 | The screen dims. The next input brightens it and works as usual. |
-| `screenSleepSec` | 120 | The screensaver starts: `screenSaver` is `snake` (plays itself), `bounce`, `stars` or `off`. The LED turns off too unless `ledSleep` is false. |
+| `screenSleepSec` | 120 | The screensaver starts: `screenSaver` is `snake` (plays itself), `bounce`, `stars`, `life` (Game of Life), `matrix` (digital rain), `pong` (plays itself), `lines` (bouncing lines), `fireworks`, `cycle` (a different one at every sleep, changing every 5 minutes) or `off`. The LED turns off too unless `ledSleep` is false. |
 | `screenOffSec` | 1800 | The screensaver stops and the panel turns fully off. |
 
 `0` turns a timer off. While the screen sleeps, the first key press or knob turn only wakes it: nothing is sent to the Mac. The Mac app also puts the pad to sleep when the Mac's display sleeps or locks, and wakes it again afterwards. Details: [spec/SPEC.md §4](../spec/SPEC.md#4-device-ui).

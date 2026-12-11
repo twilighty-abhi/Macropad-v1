@@ -175,7 +175,7 @@ struct Settings: Codable, Hashable {
     var screenOffSec: Int = 1800
     var ledSleep: Bool = true
 
-    static let screenSavers = ["snake", "bounce", "stars", "off"]
+    static let screenSavers = ["snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks", "cycle", "off"]
     static let screenDimRange = 0...3600
     static let screenSleepRange = 0...7200
     static let screenOffRange = 0...86400

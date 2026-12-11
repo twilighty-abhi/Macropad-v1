@@ -257,7 +257,9 @@ private struct ScreenSettingsSection: View {
     static let dimChoices = [0, 15, 30, 60, 120, 300, 600, 1800, 3600]
     static let sleepChoices = [0, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200]
     static let offChoices = [0, 300, 600, 1800, 3600, 7200, 14400, 28800, 86400]
-    static let saverNames = ["snake": "Snake", "bounce": "Bounce", "stars": "Stars", "off": "Off (blank screen)"]
+    static let saverNames = ["snake": "Snake", "bounce": "Bounce", "stars": "Stars", "life": "Game of Life",
+                                     "matrix": "Matrix rain", "pong": "Pong", "lines": "Lines", "fireworks": "Fireworks",
+                                     "cycle": "Cycle (a different one each time)", "off": "Off (blank screen)"]
 
     var body: some View {
         Section {

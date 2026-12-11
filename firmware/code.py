@@ -17,10 +17,8 @@
 # ===============================================================
 
 import gc
-import json
+import sys
 import time
-import random
-import array
 import board
 import busio
 import displayio
@@ -41,7 +39,7 @@ from adafruit_hid.keycode import Keycode
 from adafruit_hid.consumer_control import ConsumerControl
 from adafruit_hid.consumer_control_code import ConsumerControlCode
 
-FW_VERSION = "2.3.0"
+FW_VERSION = "2.4.0"
 DEBUG = False            # True enables the SIM test command
 PROFILES_PATH = "/profiles.json"
 
@@ -54,7 +52,11 @@ LOAD_RESERVE = 40960     # bytes held back while loading profiles (display + run
 CONTRAST = 1.0           # OLED contrast when awake (display.brightness)
 CONTRAST_DIM = 0.05      # dimmed and while the screensaver runs
 WAKE_GRACE = 0.4         # knob turns this soon after a wake (or a swallowed turn) are ignored
-SAVERS = ("snake", "bounce", "stars", "off")
+SAVERS = ("snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks",
+          "cycle", "off")
+CYCLE = ("snake", "bounce", "stars", "life", "matrix", "pong", "lines", "fireworks")
+CYCLE_SEC = 300          # "cycle": next saver every 5 min while asleep
+CYCLE_PREVIEW_SEC = 4    # ... and every 4 s in a SAVER cycle preview
 
 # Compiled action: None or a tuple whose first item is the type.
 A_KEYS = const(0)      # (A_KEYS, bytes of keycodes)
@@ -106,160 +108,14 @@ def load_error(text):
 
 
 # --------------------------------------------------------------------------
-# PROFILE COMPILER
+# PROFILES: compiled by profile_loader (lib/profile_loader.mpy), which is
+# unloaded again once they are in RAM.
 # --------------------------------------------------------------------------
 def keycode(name):
     v = getattr(Keycode, KEY_ALIAS.get(name, name), None) if isinstance(name, str) else None
     if not isinstance(v, int) or not 0 < v < 256:
         raise ValueError("bad key %r" % (name,))
     return v
-
-
-def compile_action(a, depth=0):
-    if a is None:
-        return None
-    if not isinstance(a, dict):
-        raise ValueError("action is not an object")
-    t = a.get("type")
-    if t == "none":
-        return None
-    if t == "keys":
-        ks = a.get("keys")
-        if not isinstance(ks, list) or not ks or len(ks) > 10:
-            raise ValueError("keys must be a non-empty list")
-        return (A_KEYS, bytes([keycode(k) for k in ks]))
-    if t == "media":
-        code = a.get("code")
-        v = getattr(ConsumerControlCode, code, None) if isinstance(code, str) else None
-        if not isinstance(v, int):
-            raise ValueError("bad media code %r" % (code,))
-        return (A_MEDIA, v)
-    if t == "text":
-        s = a.get("text")
-        if not isinstance(s, str):
-            raise ValueError("text must be a string")
-        return (A_TEXT, s)
-    if t == "shuttle":
-        step = a.get("step")
-        if not isinstance(step, int):
-            raise ValueError("shuttle step must be an int")
-        return (A_SHUTTLE, max(-1, min(1, step)))
-    if t == "profile":
-        to = a.get("to")
-        if not isinstance(to, str) or not to:
-            raise ValueError("profile.to must be a string")
-        return (A_PROFILE, to)
-    if t == "multi":
-        steps = a.get("steps")
-        if not isinstance(steps, list) or depth > 2:
-            raise ValueError("multi.steps must be a list (max depth 3)")
-        delay = a.get("delayMs", 40)
-        if not isinstance(delay, (int, float)):
-            delay = 40
-        out = []
-        for s in steps:
-            c = compile_action(s, depth + 1)
-            if c is not None:
-                out.append(c)
-        return (A_MULTI, tuple(out), max(0, min(2000, delay)) / 1000)
-    if t == "host":
-        if not isinstance(a.get("action"), str):
-            raise ValueError("host.action must be a string")
-        return (A_HOST, json.dumps(a, separators=(",", ":")))
-    raise ValueError("unknown action type %r" % (t,))
-
-
-ACTION_CACHE = {}   # load-time only: equal compiled actions are stored once
-CACHE_MAX = 400     # keeps the dict small (big dicts need big contiguous blocks)
-
-
-def intern(x):
-    if len(ACTION_CACHE) < CACHE_MAX:
-        return ACTION_CACHE.setdefault(x, x)
-    return ACTION_CACHE.get(x, x)
-
-
-def safe_action(a, where):
-    try:
-        c = compile_action(a)
-        return intern(c) if c is not None else None
-    except (ValueError, TypeError, KeyError, AttributeError) as e:
-        load_error("%s: %s" % (where, e))
-        return None
-
-
-def parse_color(c):
-    if isinstance(c, str) and len(c) == 7 and c[0] == "#":
-        try:
-            return int(c[1:], 16)
-        except ValueError:
-            pass
-    return 0
-
-
-def text_field(v, n):
-    return intern(v[:n]) if isinstance(v, str) else ""
-
-
-def compile_key(k, where):
-    if not isinstance(k, dict):
-        if k is not None:
-            load_error(where + ": key is not an object")
-        return ("", "", None, None, False)
-    lbl = text_field(k.get("label"), 7)
-    toast_txt = text_field(k.get("toast"), 10) or lbl
-    tap = safe_action(k.get("tap"), where + ".tap")
-    hold = k.get("hold")
-    if hold is not None:
-        if isinstance(hold, dict):
-            left = safe_action(hold.get("left"), where + ".hold.left")
-            right = safe_action(hold.get("right"), where + ".hold.right")
-            is_shuttle = ((left is not None and left[0] == A_SHUTTLE)
-                          or (right is not None and right[0] == A_SHUTTLE))
-            hold = intern((text_field(hold.get("name"), 10), left, right, is_shuttle))
-        else:
-            load_error(where + ".hold: not an object")
-            hold = None
-    return intern((lbl, toast_txt, tap, hold, k.get("confirm") is True))
-
-
-def compile_profile(p, n):
-    if not isinstance(p, dict):
-        raise ValueError("profile %d is not an object" % n)
-    pid = p.get("id")
-    if not isinstance(pid, str) or not pid:
-        raise ValueError("profile %d has no id" % n)
-    name = text_field(p.get("name"), 10) or pid[:10].upper()
-    apps = p.get("apps") or []
-    if not isinstance(apps, list):
-        load_error(pid + ".apps: not a list")
-        apps = []
-    apps = intern(tuple(a for a in apps if isinstance(a, str) and a))
-    on_enter = safe_action(p.get("onEnter"), pid + ".onEnter")
-    knob = p.get("knob")
-    if not isinstance(knob, dict):
-        load_error(pid + ".knob: missing")
-        knob = {}
-    turn = knob.get("turn")
-    if not isinstance(turn, dict):
-        turn = {}
-    knob_t = intern((
-        text_field(knob.get("label"), 7),
-        safe_action(turn.get("left"), pid + ".knob.left"),
-        safe_action(turn.get("right"), pid + ".knob.right"),
-        safe_action(turn.get("fastLeft"), pid + ".knob.fastLeft"),
-        safe_action(turn.get("fastRight"), pid + ".knob.fastRight"),
-        safe_action(knob.get("press"), pid + ".knob.press"),
-    ))
-    raw = p.get("keys")
-    if not isinstance(raw, list):
-        load_error(pid + ".keys: not a list")
-        raw = []
-    elif len(raw) != 6:
-        load_error("%s.keys: %d keys, expected 6" % (pid, len(raw)))
-    keys_t = tuple(compile_key(raw[i] if i < len(raw) else None, "%s.keys[%d]" % (pid, i))
-                   for i in range(6))
-    return (pid, name, apps, parse_color(p.get("color")), on_enter, knob_t, keys_t)
 
 
 def builtin_profiles():
@@ -331,171 +187,24 @@ def apply_settings(st):
     off_sec = int_setting(st, "screenOffSec", off_sec, 86400)
 
 
-def scan_json(f, on_member, on_profile):
-    """Stream the top-level object of f (opened "rb") without building it whole.
-    Each member value except "profiles" goes to on_member(key, text); each
-    element of the "profiles" array goes to on_profile(text) as soon as it
-    is complete, so only one profile's JSON is in RAM at a time.
-    Works on bytes (int compares, no per-char allocation) for speed.
-    Raises ValueError if the outer structure is not a complete object."""
-    depth = 0
-    in_str = False
-    esc = False
-    mode = 0      # 0 key, 1 value, 2 inside profiles array, 3 after it
-    key = None
-    buf = None    # pieces of the text being captured, or None
-    started = False
-    while True:
-        chunk = f.read(512)
-        if not chunk:
-            break
-        i0 = 0
-        i = -1
-        n = len(chunk)
-        while True:
-            i += 1
-            if i >= n:
-                break
-            if in_str:
-                # Jump over string contents with find().
-                if esc:
-                    esc = False
-                    continue
-                q = chunk.find(b'"', i)
-                e = chunk.find(b"\\", i, n if q < 0 else q)
-                if e >= 0:
-                    i = e
-                    esc = True
-                elif q < 0:
-                    i = n
-                else:
-                    i = q
-                    in_str = False
-                continue
-            c = chunk[i]
-            if depth == 0 and c != 123 and c not in (32, 9, 10, 13):
-                raise ValueError("not a JSON object")
-            if c == 34:                      # "
-                in_str = True
-            elif c == 123 or c == 91:        # { [
-                depth += 1
-                if depth == 1:
-                    if c != 123 or started:
-                        raise ValueError("top level is not an object")
-                    started = True
-                    buf = []
-                    i0 = i + 1
-                elif depth == 3 and mode == 2:
-                    buf = []
-                    i0 = i
-            elif c == 125 or c == 93:        # } ]
-                depth -= 1
-                if depth == 2 and mode == 2 and buf is not None:
-                    buf.append(chunk[i0:i + 1])
-                    on_profile(b"".join(buf).decode())
-                    buf = None
-                elif depth == 1 and mode == 2:
-                    mode = 3
-                    buf = []
-                    i0 = i + 1
-                elif depth == 0:
-                    if mode == 1:
-                        buf.append(chunk[i0:i])
-                        on_member(key, b"".join(buf).decode())
-                    return
-                elif depth < 0:
-                    raise ValueError("unbalanced")
-            elif depth == 1:
-                if c == 58 and mode == 0:    # :
-                    buf.append(chunk[i0:i])
-                    key = json.loads(b"".join(buf).decode())
-                    if key == "profiles":
-                        mode = 2
-                        buf = None
-                    else:
-                        mode = 1
-                        buf = []
-                        i0 = i + 1
-                elif c == 44:                # ,
-                    if mode == 1:
-                        buf.append(chunk[i0:i])
-                        on_member(key, b"".join(buf).decode())
-                    mode = 0
-                    buf = []
-                    i0 = i + 1
-            elif depth == 2 and mode == 2 and c not in (32, 9, 10, 13, 44):
-                raise ValueError("profiles must be a list of objects")
-        if buf is not None:
-            buf.append(chunk[i0:])
-    raise ValueError("unexpected end of file" if started else "empty file")
-
-
 def load_profiles():
     """Returns a list of compiled profiles (never empty)."""
     global using_builtin
     out = []
-    ids = []
-    state = {"n": 0}   # profiles seen in the file
-
-    def on_member(key, text):
-        if key == "settings":
-            apply_settings(json.loads(text))
-
-    def on_profile(text):
-        n = state["n"]
-        state["n"] = n + 1
-        p = json.loads(text)
-        pid = p.get("id") if isinstance(p, dict) else None
-        if pid in ids:
-            load_error("skipped duplicate id %s" % pid)
-            return
-        try:
-            c = compile_profile(p, n)
-        except (ValueError, TypeError, KeyError, AttributeError) as e:
-            load_error("skipped: %s" % e)
-            return
-        ids.append(c[P_ID])
-        out.append(c)
-
     try:
-        with open(PROFILES_PATH, "rb") as f:
-            scan_json(f, on_member, on_profile)
-        if not state["n"]:
-            load_error("no profiles, using built-in profile")
-        elif not out:
-            load_error("no valid profiles, using built-in profile")
-    except OSError:
-        load_error("missing, using built-in profile")
-        out = []
-    except ValueError as e:
-        load_error("invalid JSON (%s), using built-in profile" % e)
-        out = []
-    except MemoryError:
-        # Keep the profiles that fit (the reserve below keeps RAM for the rest
-        # of the firmware); the ERR tells the app how many made it.
-        ACTION_CACHE.clear()
-        gc.collect()
-        if out:
-            load_error("too large for RAM, loaded first %d profiles" % len(out))
-        else:
-            load_error("too large for RAM, using built-in profile")
-    ACTION_CACHE.clear()
+        import profile_loader
+    except Exception as e:   # missing, wrong .mpy version (ValueError), no RAM
+        load_error("lib/profile_loader.mpy: %r, using built-in profile" % e)
+    else:
+        out = profile_loader.load(PROFILES_PATH, apply_settings, load_error)
+        profile_loader = None
+        sys.modules.pop("profile_loader", None)   # its code is not needed again
     gc.collect()
     if not out:
         using_builtin = True
         out = builtin_profiles()
-    # Warn about profile actions that point at unknown ids.
-    for p in out:
-        acts = [p[P_ENTER]] + list(p[P_KNOB][1:])
-        for k in p[P_KEYS]:
-            acts.append(k[2])
-            if k[3]:
-                acts.append(k[3][1])
-                acts.append(k[3][2])
-        for a in acts:
-            if a and a[0] == A_PROFILE and a[1] not in ("next", "prev") and a[1] not in ids:
-                load_error("%s: profile action to unknown id %s" % (p[P_ID], a[1]))
     return out
+
 
 
 gc.collect()
@@ -514,6 +223,15 @@ _reserve = None
 gc.collect()
 print("profiles: %d loaded in %d ms, %d bytes, free %d" % (
     len(PROFILES), (time.monotonic() - _t0) * 1000, gc.mem_alloc() - _mem0, gc.mem_free()))
+
+# Savers + boot animation (lib/screensaver.mpy). Imported after the profile
+# loader is gone, so its code lands in the space the loader left.
+try:
+    import screensaver as ss
+except Exception as e:   # missing, wrong .mpy version (ValueError), no RAM
+    ss = None
+    print("lib/screensaver.mpy: %r: no savers, no boot animation" % e)
+gc.collect()
 
 
 def profile_index(pid):
@@ -1092,295 +810,20 @@ def update_led(now):
 
 
 # --------------------------------------------------------------------------
-# SCREEN SLEEP, SCREENSAVERS, BOOT ANIMATION
-# A saver is created when the screen goes to sleep and dropped on wake, so
-# it only uses RAM while it runs (snake ~1.5 KB, stars ~1.3 KB). step()
-# changes only what moved and never allocates; it runs from the main loop
-# every `period` seconds.
+# SCREEN SLEEP (screensavers and the boot animation are in lib/screensaver.mpy;
+# without it the panel just turns off at screenSleepSec)
 # --------------------------------------------------------------------------
-def palette2():
-    pal = displayio.Palette(2)
-    pal[0] = 0x000000
-    pal[1] = 0xFFFFFF
-    return pal
-
-
-SN_W = const(32)        # snake grid: 32 x 16 cells of 4 x 4 px
-SN_H = const(16)
-SN_N = const(512)
-SN_MAX = const(96)      # restart when the snake gets this long
-SN_RING = const(128)    # body ring buffer size (> SN_MAX)
-SN_STALL = const(600)   # restart after this many steps without food (loops)
-
-
-class Snake:
-    """Self-playing snake. Greedy towards the food, but only into cells that
-    leave enough room (flood fill); otherwise the move with the most room."""
-    period = 0.09
-
-    def __init__(self, tg=None):
-        self.occ = bytearray(SN_N)       # 1 = body
-        self.seen = bytearray(SN_N)      # flood-fill marks (stamp per fill)
-        self.stamp = 0
-        self.q = array.array("H", range(SN_RING))    # flood queue
-        self.body = array.array("H", range(SN_RING)) # ring: tail .. head
-        self.group = None
-        self.tg = tg
-        if tg is None:
-            # tiles: 0 blank, 1 body (3x3 block), 2 food (3x3 ring)
-            tiles = displayio.Bitmap(12, 4, 2)
-            for y in range(3):
-                for x in range(3):
-                    tiles[4 + x, y] = 1
-                    if x != 1 or y != 1:
-                        tiles[8 + x, y] = 1
-            self.tg = displayio.TileGrid(tiles, pixel_shader=palette2(), width=SN_W,
-                                         height=SN_H, tile_width=4, tile_height=4)
-            self.group = displayio.Group()
-            self.group.append(self.tg)
-        self.reset()
-
-    def reset(self):
-        occ = self.occ
-        tg = self.tg
-        for i in range(SN_N):
-            occ[i] = 0
-            tg[i] = 0
-        y = random.randrange(2, SN_H - 2)
-        x = random.randrange(2, 10)
-        for n in range(3):
-            c = y * SN_W + x + n
-            self.body[n] = c
-            occ[c] = 1
-            tg[c] = 1
-        self.ti = 0
-        self.hi = 2
-        self.length = 3
-        self.dir = 0                     # 0 right, 1 down, 2 left, 3 up
-        self.hunger = 0
-        self.dead = 0
-        self.place_food()
-
-    def place_food(self):
-        occ = self.occ
-        f = -1
-        for _ in range(40):
-            c = random.randrange(SN_N)
-            if not occ[c]:
-                f = c
-                break
-        if f < 0:
-            for c in range(SN_N):
-                if not occ[c]:
-                    f = c
-                    break
-        self.food = f
-        if f >= 0:
-            self.tg[f] = 2
-
-    def flood(self, s, cap):
-        """Free cells reachable from s (s included), counting up to cap."""
-        st = self.stamp + 1
-        if st > 255:
-            seen = self.seen
-            for i in range(SN_N):
-                seen[i] = 0
-            st = 1
-        self.stamp = st
-        occ = self.occ
-        seen = self.seen
-        q = self.q
-        seen[s] = st
-        q[0] = s
-        qh = 0
-        qt = 1
-        while qh < qt:
-            c = q[qh]
-            qh += 1
-            x = c & 31
-            for d in range(4):            # no tuples here: this runs per cell
-                if d == 0:
-                    if x == 0:
-                        continue
-                    n = c - 1
-                elif d == 1:
-                    if x == SN_W - 1:
-                        continue
-                    n = c + 1
-                elif d == 2:
-                    n = c - SN_W
-                    if n < 0:
-                        continue
-                else:
-                    n = c + SN_W
-                    if n >= SN_N:
-                        continue
-                if not occ[n] and seen[n] != st:
-                    seen[n] = st
-                    q[qt] = n
-                    qt += 1
-                    if qt >= cap:
-                        return qt
-        return qt
-
-    def choose(self):
-        """Direction 0-3 for the next move, or -1 if every move is fatal."""
-        h = self.body[self.hi]
-        hx = h & 31
-        hy = h >> 5
-        f = self.food
-        fx = f & 31
-        fy = f >> 5
-        tail = self.body[self.ti]
-        cap = self.length + 4
-        best = -1
-        best_score = -1
-        for d in range(4):
-            if d == self.dir ^ 2:
-                continue                  # no reversing into the neck
-            if d == 0:
-                if hx == SN_W - 1:
-                    continue
-                n = h + 1
-            elif d == 2:
-                if hx == 0:
-                    continue
-                n = h - 1
-            elif d == 1:
-                if hy == SN_H - 1:
-                    continue
-                n = h + SN_W
-            else:
-                if hy == 0:
-                    continue
-                n = h - SN_W
-            free_tail = n == tail and n != f   # the tail moves away this step
-            if self.occ[n] and not free_tail:
-                continue
-            if free_tail:
-                space = cap
-            else:
-                space = self.flood(n, cap)
-            dist = abs((n & 31) - fx) + abs((n >> 5) - fy)
-            if space >= cap:
-                score = 1000000 + (64 - dist) * 1000 + space
-            else:
-                score = space * 1000 + 64 - dist
-            if score > best_score:
-                best_score = score
-                best = d
-        return best
-
-    def step(self):
-        if self.dead:
-            self.dead -= 1
-            if not self.dead:
-                self.reset()
-            return
-        d = self.choose()
-        if d < 0 or self.food < 0 or self.hunger > SN_STALL:
-            self.dead = 8                 # pause on the final frame, then restart
-            return
-        self.dir = d
-        h = self.body[self.hi]
-        if d == 0:
-            n = h + 1
-        elif d == 1:
-            n = h + SN_W
-        elif d == 2:
-            n = h - 1
-        else:
-            n = h - SN_W
-        if n == self.food:
-            self.length += 1
-            self.hunger = 0
-            grow = True
-        else:
-            self.hunger += 1
-            grow = False
-            t = self.body[self.ti]        # move the tail first (head may take its cell)
-            self.ti = (self.ti + 1) % SN_RING
-            self.occ[t] = 0
-            self.tg[t] = 0
-        self.hi = (self.hi + 1) % SN_RING
-        self.body[self.hi] = n
-        self.occ[n] = 1
-        self.tg[n] = 1
-        if grow:
-            if self.length >= SN_MAX:
-                self.dead = 12
-            else:
-                self.place_food()
-
-
-class Bounce:
-    """CUTPAD logo drifting diagonally, bouncing off the edges."""
-    period = 0.06
-
-    def __init__(self):
-        self.group = displayio.Group()
-        lbl = label.Label(FONT, text="CUTPAD", color=0xFFFFFF,
-                          anchor_point=(0.0, 0.0), anchored_position=(0, 0))
-        self.group.append(lbl)
-        bb = lbl.bounding_box
-        self.xmax = max(1, 128 - bb[2])
-        self.ymax = max(1, 64 - bb[3])
-        self.group.x = random.randrange(self.xmax)
-        self.group.y = random.randrange(self.ymax)
-        self.dx = 1
-        self.dy = 1
-
-    def step(self):
-        g = self.group
-        x = g.x + self.dx
-        y = g.y + self.dy
-        if x <= 0 or x >= self.xmax:
-            self.dx = -self.dx
-        if y <= 0 or y >= self.ymax:
-            self.dy = -self.dy
-        g.x = max(0, min(self.xmax, x))
-        g.y = max(0, min(self.ymax, y))
-
-
-ST_N = const(32)
-
-
-class Stars:
-    """Parallax starfield drifting left (x in 1/4 px, speed 1-6 quarter px)."""
-    period = 0.05
-
-    def __init__(self):
-        self.bmp = displayio.Bitmap(128, 64, 2)
-        self.group = displayio.Group()
-        self.group.append(displayio.TileGrid(self.bmp, pixel_shader=palette2()))
-        self.x = [random.randrange(512) for _ in range(ST_N)]
-        self.y = [random.randrange(64) for _ in range(ST_N)]
-        self.v = [random.randrange(1, 7) for _ in range(ST_N)]
-        self.p = [0] * ST_N               # pixel index drawn last frame
-
-    def step(self):
-        bmp = self.bmp
-        for i in range(ST_N):
-            bmp[self.p[i]] = 0
-        for i in range(ST_N):
-            x = self.x[i] - self.v[i]
-            if x < 0:
-                x += 512
-                self.y[i] = random.randrange(64)
-                self.v[i] = random.randrange(1, 7)
-            self.x[i] = x
-            n = self.y[i] * 128 + (x >> 2)
-            bmp[n] = 1
-            self.p[i] = n
-
 
 S_AWAKE = const(0)
 S_DIM = const(1)
 S_SAVER = const(2)
 S_OFF = const(3)
 scr = S_AWAKE
-saver = None              # running Snake/Bounce/Stars, or None
+saver = None              # running saver (from the screensaver module), or None
 saver_next = 0.0
+cycle_i = -1              # "cycle": index into CYCLE of the running saver
+cycle_sec = 0             # > 0 while cycling: seconds per saver
+cycle_at = 0.0            # when to switch to the next saver
 preview_end = 0.0         # > 0 while a SAVER preview runs (not a real sleep)
 slept = False             # real sleep reported to the host (SLEEP 1)
 last_activity = 0.0
@@ -1417,9 +860,22 @@ def panel_on():
         pass
 
 
+def make_saver(name):
+    """A new saver object, or None if there's not enough RAM."""
+    if ss is None:
+        return None
+    gc.collect()
+    try:
+        return ss.make(name)
+    except MemoryError:
+        gc.collect()
+        return None
+
+
 def drop_saver():
     """Stop the saver / turn the panel back on, showing the normal UI group."""
-    global saver, scr
+    global saver, scr, cycle_sec
+    cycle_sec = 0
     if saver is not None or scr == S_OFF:
         display.root_group = root
     if saver is not None:
@@ -1433,7 +889,7 @@ def drop_saver():
 def go_sleep(now, name=None, preview=0):
     """Start the screensaver `name` (default: the configured one). preview =
     seconds for a SAVER preview (not reported as sleep, LED stays on)."""
-    global saver, scr, saver_next, preview_end, slept
+    global saver, scr, saver_next, preview_end, slept, cycle_i, cycle_sec, cycle_at
     drop_saver()
     if preview:
         preview_end = now + preview
@@ -1445,13 +901,13 @@ def go_sleep(now, name=None, preview=0):
             slept = True
             send("SLEEP 1")
     name = name or saver_name
+    if name == "cycle":
+        cycle_i = (cycle_i + 1) % len(CYCLE)
+        name = CYCLE[cycle_i]
+        cycle_sec = CYCLE_PREVIEW_SEC if preview else CYCLE_SEC
+        cycle_at = now + cycle_sec
     if name != "off":
-        gc.collect()
-        try:
-            saver = Snake() if name == "snake" else Bounce() if name == "bounce" else Stars()
-        except MemoryError:
-            saver = None
-            gc.collect()
+        saver = make_saver(name)
     if saver is None:
         scr = S_OFF
         panel_off()
@@ -1459,6 +915,22 @@ def go_sleep(now, name=None, preview=0):
         scr = S_SAVER
         display.root_group = saver.group
         saver_next = now
+
+
+def next_saver(now):
+    """"cycle": replace the running saver with the next one of CYCLE."""
+    global saver, scr, saver_next, cycle_i, cycle_at
+    display.root_group = root     # let go of the old saver's group (no refresh yet)
+    saver = None
+    cycle_i = (cycle_i + 1) % len(CYCLE)
+    saver = make_saver(CYCLE[cycle_i])
+    if saver is None:
+        scr = S_OFF
+        panel_off()
+        return
+    display.root_group = saver.group
+    saver_next = now
+    cycle_at = now + cycle_sec
 
 
 def go_off():
@@ -1518,6 +990,8 @@ def screen_tick(now):
         elif scr == S_AWAKE and dim_sec and idle >= dim_sec:
             scr = S_DIM
             set_contrast(CONTRAST_DIM)
+    if cycle_sec and saver is not None and now >= cycle_at:
+        next_saver(now)
     if saver is not None and now >= saver_next:
         saver.step()
         saver_next = now + saver.period
@@ -1525,40 +999,17 @@ def screen_tick(now):
 
 
 def boot_animation():
-    """CUTPAD wordmark wiped in left to right with an underline, then the
-    firmware version (~1.2 s, blocking). Its objects are freed afterwards."""
-    g = displayio.Group()
-    g.append(label.Label(FONT, text="CUTPAD", color=0xFFFFFF, scale=3,
-                         anchor_point=(0.5, 0.5), anchored_position=(64, 24)))
-    ver = label.Label(FONT, text="v" + FW_VERSION, color=0xFFFFFF,
-                      anchor_point=(0.5, 0.5), anchored_position=(64, 54))
-    ver.hidden = True
-    g.append(ver)
-    cover = edge = line = None
-    if vectorio is not None:
-        cover = vectorio.Rectangle(pixel_shader=black, width=128, height=30, x=0, y=9)
-        edge = vectorio.Rectangle(pixel_shader=white, width=2, height=30, x=0, y=9)
-        line = vectorio.Rectangle(pixel_shader=white, width=1, height=2, x=10, y=42)
-        g.append(cover)
-        g.append(edge)
-        g.append(line)
+    """Boot animation from the screensaver module (~1.2 s, blocking)."""
+    if ss is None:
+        return
     set_contrast(CONTRAST)
-    display.root_group = g
-    if cover is not None:
-        for i in range(1, 17):
-            x = i * 8
-            cover.x = x
-            edge.x = min(126, x)
-            line.width = max(1, (108 * i) // 16)
-            display.refresh(minimum_frames_per_second=0)
-            time.sleep(0.03)
-        edge.hidden = True
-    ver.hidden = False
-    display.refresh(minimum_frames_per_second=0)
-    time.sleep(0.6)
+    try:
+        ss.boot_animation(display, FW_VERSION)
+    except MemoryError:
+        pass
     display.root_group = root
-    g = cover = edge = line = ver = None
     gc.collect()
+
 
 
 # --------------------------------------------------------------------------

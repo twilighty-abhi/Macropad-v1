@@ -112,7 +112,7 @@ OLEDs burn in where the same pixels stay lit for hours, so the pad rests its scr
 
 - **Boot animation:** the CutPad animation at power-up or reload (about 1.5 s). **Play** shows it on the pad now.
 - **Dim after** (default 30 s): the OLED drops to low contrast. Input wakes it and works as normal.
-- **Sleep after** (default 2 min): the screensaver starts: **Snake** (plays itself), **Bounce** (the CutPad logo drifting), **Stars** (a starfield) or **Off** (blank). **Preview** shows it on the pad for 10 seconds.
+- **Sleep after** (default 2 min): the screensaver starts: **Snake** (plays itself), **Bounce** (the CutPad logo drifting), **Stars** (a starfield), **Game of Life**, **Matrix rain**, **Pong** (plays itself), **Lines** (bouncing line trails), **Fireworks**, **Cycle** (a different saver each time, changing every 5 min) or **Off** (blank). **Preview** shows it on the pad for 10 seconds.
 - **Turn off after** (default 30 min): the screensaver stops and the panel turns fully off.
 - **Light off while asleep:** the LED goes dark too.
 

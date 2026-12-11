@@ -237,7 +237,7 @@ extension SelfTest {
         r = await rpc("settings.set", ["settings": ["screenSaver": "stars", "screenSleepSec": 300, "bootAnimation": false]])
         check(dict(r)["screenSaver"] as? String == "stars" && store.doc.settings.screenSleepSec == 300
               && !store.doc.settings.bootAnimation, "control: settings.set screen keys", "\(r)")
-        r = await rpc("settings.set", ["settings": ["screenSaver": "matrix"]])
+        r = await rpc("settings.set", ["settings": ["screenSaver": "toaster"]])
         check(code(r) == 2, "control: settings.set bad screenSaver → 2", "\(r)")
         r = await rpc("settings.set", ["settings": ["screenDimSec": "30"]])
         check(code(r) != nil && store.doc.settings.screenDimSec == 30, "control: settings.set screenDimSec wrong type rejected", "\(r)")

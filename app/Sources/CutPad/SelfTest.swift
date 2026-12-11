@@ -141,7 +141,7 @@ enum SelfTest {
             }
             doc.settings = Settings()
             check(settingIssues { _ in }.isEmpty, "default screen settings validate cleanly")
-            check(settingIssues { $0.screenSaver = "matrix" }.contains { $0.severity == .error }, "bad screenSaver → error")
+            check(settingIssues { $0.screenSaver = "toaster" }.contains { $0.severity == .error }, "bad screenSaver → error")
             check(settingIssues { $0.screenDimSec = 4000 }.contains { $0.severity == .error }, "screenDimSec out of range → error")
             check(settingIssues { $0.screenSleepSec = -1 }.contains { $0.severity == .error }, "screenSleepSec out of range → error")
             check(settingIssues { $0.screenOffSec = 90000 }.contains { $0.severity == .error }, "screenOffSec out of range → error")

@@ -391,7 +391,8 @@ enum Commands {
                       bootAnimation    play the boot animation at power-up (true/false)
                       screenDimSec     idle seconds before the OLED dims (0 = never, max 3600)
                       screenSleepSec   idle seconds before the screen sleeps (0 = never, max 7200)
-                      screenSaver      what shows while asleep: snake, bounce, stars or off
+                      screenSaver      what shows while asleep: snake, bounce, stars, life, matrix,
+                                       pong, lines, fireworks, cycle (rotate) or off
                       screenOffSec     idle seconds before the saver stops and the panel turns off (0 = never, max 86400)
                       ledSleep         LED off while the screen sleeps (true/false)
 

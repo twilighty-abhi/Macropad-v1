@@ -37,7 +37,10 @@ The app finds the drive as a mounted volume containing `boot_out.txt` whose text
     "screenDimSec": 30,          // idle seconds before the OLED dims; 0 = never (0-3600)
     "screenSleepSec": 120,       // idle seconds before the screensaver starts; 0 = never (0-7200)
     "screenSaver": "snake",      // while asleep: "snake" (self-playing) | "bounce" (CUTPAD logo)
-                                 //   | "stars" (starfield) | "off" (panel off)
+                                 //   | "stars" (starfield) | "life" (Game of Life) | "matrix" (digital rain)
+                                 //   | "pong" (self-playing) | "lines" (bouncing line trails)
+                                 //   | "fireworks" | "cycle" (next saver at every sleep and every 5 min)
+                                 //   | "off" (panel off)
     "screenOffSec": 1800,        // idle seconds before the panel turns fully off; 0 = never (0-86400)
     "ledSleep": true             // NeoPixel off while asleep
   },
@@ -126,7 +129,7 @@ Host → device
 | `RELOAD` | `supervisor.reload()` |
 | `SLEEP` | Sleep now: start `settings.screenSaver` (app sends it when the Mac's display sleeps or the screen locks). Ignored if already asleep. |
 | `WAKE` | Wake now (Mac display wakes / unlocks); resets the idle timer. |
-| `SAVER <name> [sec]` | Preview screensaver `snake`\|`bounce`\|`stars`\|`off` for `sec` seconds (1–600, default 10) at full contrast, LED unchanged, then back to the UI. Any input ends it (swallowed). Not reported as `SLEEP`. Bad name/seconds → `ERR bad SAVER <arg>`. |
+| `SAVER <name> [sec]` | Preview screensaver `snake`\|`bounce`\|`stars`\|`life`\|`matrix`\|`pong`\|`lines`\|`fireworks`\|`cycle`\|`off` for `sec` seconds (1–600, default 10; `cycle` shows the next saver every 4 s) at full contrast, LED unchanged, then back to the UI. Any input ends it (swallowed). Not reported as `SLEEP`. Bad name/seconds → `ERR bad SAVER <arg>`. |
 | `BOOTANIM` | Replay the boot animation (~1.2 s; the pad is busy meanwhile, input is queued). |
 
 Device → host
@@ -172,7 +175,14 @@ still for 0.4 s. `TOAST`, `PROFILE`, `WAKE` and a `PIN`/`UNPIN` that changes the
 it too; then the device sends `SLEEP 0`. Savers: **snake** plays itself on a 32×16 grid
 (~11 fps, chases food while keeping room to escape, restarts at length 96 or when stuck);
 **bounce** drifts a small CUTPAD label diagonally off the edges; **stars** is a 32-star
-parallax field. All keep moving, so no pixel stays lit (burn-in).
+parallax field; **life** is Conway's Game of Life on a wrapping 32×16 grid (~8 fps, random
+soup, reseeded when it dies, settles to period 1/2 or after 500 generations); **matrix** is
+falling glyph rain in 32 columns; **pong** is two imperfect AI paddles (a miss shows the score
+for ~1 s, then a new serve); **lines** is two bouncing lines with a 7-step trail (Qix/Mystify);
+**fireworks** launches rockets that burst into falling, flickering sparks. **cycle** is not a
+saver: each sleep starts the next of snake, bounce, stars, life, matrix, pong, lines,
+fireworks (in that order), and while asleep it moves on every 5 minutes. All keep moving, so
+no pixel stays lit for long (burn-in).
 
 ## 5. Meeting mode (Mac app)
 
