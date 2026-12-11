@@ -41,7 +41,7 @@ from adafruit_hid.keycode import Keycode
 from adafruit_hid.consumer_control import ConsumerControl
 from adafruit_hid.consumer_control_code import ConsumerControlCode
 
-FW_VERSION = "2.6.0"
+FW_VERSION = "2.7.0"
 DEBUG = False            # True enables the SIM test command
 PROFILES_PATH = "/profiles.json"
 
@@ -244,6 +244,9 @@ try:
 except Exception as e:   # missing, wrong .mpy version (ValueError), no RAM
     ss = None
     print("lib/screensaver.mpy: %r: no savers, no boot animation" % e)
+gc.collect()
+# Profile transfer over the data port (lib/padfs.mpy), also after the loader is gone.
+import padfs
 gc.collect()
 
 
@@ -579,7 +582,8 @@ def arm_confirm(k, now):
 # HOST PROTOCOL
 # --------------------------------------------------------------------------
 def send_hello():
-    send("CUTPAD 2 %s %d" % (FW_VERSION, len(PROFILES)))
+    # FS: profiles can be sent over this port (the drive is hidden, see boot.py / padfs.py)
+    send("CUTPAD 2 %s %d%s" % (FW_VERSION, len(PROFILES), " FS" if padfs.writable() else ""))
 
 
 def slot_index(s):
@@ -713,6 +717,17 @@ def on_host_line(line, now):
         toast(arg[:10])
     elif cmd == "RELOAD":
         supervisor.reload()
+    elif cmd in padfs.COMMANDS:   # profile transfer, drive (padfs.py)
+        r = padfs.host(cmd, arg, now, serial, send)
+        if r:
+            toast(padfs.TOASTS[r], 10 if r == 1 else ERROR_TOAST_TIME)
+        if r > 2:                 # written / drive marked: show it, then restart
+            draw(now)
+            display.refresh(minimum_frames_per_second=0)
+            time.sleep(0.3)
+            if r == 3:
+                supervisor.reload()
+            microcontroller.reset()
     elif cmd == "MEM":   # debug aid: prints to the console only
         print_mem()
 
@@ -738,6 +753,8 @@ def print_mem():
 
 def poll_host(now):
     global rx
+    if padfs._f is not None:
+        padfs.check_timeout(now, send)
     if not serial or not serial.in_waiting:
         return
     rx += serial.read(serial.in_waiting)

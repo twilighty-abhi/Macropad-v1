@@ -7,18 +7,21 @@ CircuitPython 10.2.1 firmware for the Seeed XIAO RP2040 pad. The binding contrac
 
 | File | Goes to | What |
 |---|---|---|
-| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.6.0"`) |
+| `code.py` | `CIRCUITPY/code.py` | The firmware (`FW_VERSION = "2.7.0"`) |
 | `screensaver.mpy` | `CIRCUITPY/lib/` | Screensavers and boot animation, precompiled from `screensaver.py` |
 | `profile_loader.mpy` | `CIRCUITPY/lib/` | profiles.json streaming loader, precompiled from `profile_loader.py`; freed after boot |
+| `padfs.mpy` | `CIRCUITPY/lib/` | profiles.json over the data port (`PUT`/`GET`) and `DRIVE`, precompiled from `padfs.py` |
 | `build_mpy.sh` | – | Rebuilds the `.mpy` files: `./build_mpy.sh /path/to/mpy-cross` (CircuitPython 10.x mpy-cross) |
-| `boot.py` | `CIRCUITPY/boot.py` | Enables the second USB serial port (`data`) used by the Mac app. Changing it needs a hard reset. |
+| `boot.py` | `CIRCUITPY/boot.py` | Enables the second USB serial port (`data`) used by the Mac app and hides the CIRCUITPY drive (the firmware may then write files); holding the knob at power-up or a `/drive_once` marker (`DRIVE`) shows the drive for that boot. Changing it needs a hard reset. |
 | `profiles.json` | `CIRCUITPY/profiles.json` | `spec/profiles.default.json` minified (`separators=(',',':')`) |
 
 Libraries used from `CIRCUITPY/lib`: `adafruit_displayio_ssd1306`, `adafruit_display_text`,
 `adafruit_hid` (`keyboard_layout_us` is loaded only when a `text` action first runs).
 
-Deploy: copy `code.py`, `boot.py` and `profiles.json` to the drive and the two `.mpy` files to `lib/`, then run `sync`. The modules are precompiled because the pad runs out of RAM compiling one big `code.py`. Writing `code.py` or
-`profiles.json` triggers auto-reload. To regenerate `profiles.json`:
+Deploy: show the drive (`cutpad drive`, or hold the knob while plugging in), copy `code.py`, `boot.py` and
+`profiles.json` to it and the three `.mpy` files to `lib/`, run `sync`, then replug to hide the drive. The modules
+are precompiled because the pad runs out of RAM compiling one big `code.py`; keep new code in a module. While the
+drive is shown, writing `code.py` or `profiles.json` triggers auto-reload. To regenerate `profiles.json`:
 
 ```sh
 python3 -c "import json;d=json.load(open('spec/profiles.default.json'));open('firmware/profiles.json','w').write(json.dumps(d,separators=(',',':')))"

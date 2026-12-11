@@ -19,7 +19,7 @@ case "$("$MPY_CROSS" --version 2>&1)" in
     *) echo "warning: $MPY_CROSS is not a CircuitPython 10.x mpy-cross: $("$MPY_CROSS" --version 2>&1)" >&2 ;;
 esac
 cd "$(dirname "$0")"
-for m in screensaver profile_loader; do
+for m in screensaver profile_loader padfs; do
     # run from this folder with a bare file name so no local path is stored in the .mpy
     "$MPY_CROSS" -O1 -s "$m.py" "$m.py" -o "$m.mpy"
     echo "$m.mpy $(wc -c < "$m.mpy" | tr -d ' ') bytes"
