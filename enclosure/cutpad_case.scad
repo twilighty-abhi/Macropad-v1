@@ -17,7 +17,7 @@
 // the front edge. World Y=0 is the front edge of the case, the floor is at Z=0.
 
 /* [What to render] */
-part = "preview"; // [preview, exploded, cutaway, parts, top, bottom, knob, oled_test]
+part = "preview"; // [preview, exploded, cutaway, parts, top, bottom, knob, knobs, oled_test]
 cut_x = 21;        // section position for "cutaway"
 
 /* [Faceplate style] */
@@ -63,6 +63,7 @@ knob_well_clear = 2;  // radial gap between knob and its well
 shaft_d     = 6.1;    // EC11 D-shaft (6 mm, flat at 4.5 mm)
 shaft_flat  = 4.6;
 shaft_depth = 11;
+knob_style  = "fluted"; // [fluted, knurled, jog, skirted, faceted, ringed]
 
 /* [OLED — flush mount] */
 // The module goes in from below; its glass comes up through a glass-sized opening and ends
@@ -231,15 +232,15 @@ module xiao_cradle() {
 }
 
 // ---------------------------------------------------------------- knob
-module knob() {
+// fluted:  30 vertical grip flutes (default)
+// knurled: diamond knurl all round, like a machined metal knob
+// jog:     smooth sides, dished top with a finger dimple for spinning (DJ / video jog wheel)
+// skirted: slim fluted cap on a wide skirt with a pointer line (synth style)
+// faceted: 12 flat facets, easy to grip and print
+// ringed:  smooth with three grip rings
+module knob(style = knob_style) {
     difference() {
-        union() {
-            cylinder(d = knob_d, h = knob_h - 1.5, $fn = 96);
-            translate([0, 0, knob_h - 1.5]) cylinder(d1 = knob_d, d2 = knob_d - 3, h = 1.5, $fn = 96);
-        }
-        // grip flutes
-        for (a = [0 : 360 / 30 : 359]) rotate(a) translate([knob_d / 2 + 0.6, 0, 2])
-            cylinder(d = 2.4, h = knob_h, $fn = 16);
+        knob_body(style);
         // D-shaft bore from the bottom
         translate([0, 0, -eps]) intersection() {
             cylinder(d = shaft_d, h = shaft_depth + eps, $fn = 48);
@@ -247,8 +248,64 @@ module knob() {
         }
         // clearance for the M7 nut and washer under the knob
         translate([0, 0, -eps]) cylinder(d = 13, h = 3, $fn = 6);
-        // pointer dimple on top
-        translate([0, knob_d / 2 - 4.5, knob_h - 0.8]) cylinder(d = 2.5, h = 1, $fn = 24);
+    }
+}
+
+module knob_body(style) {
+    r = knob_d / 2;
+    module capped(d, h, c = 1.5, fn = 96) {
+        cylinder(d = d, h = h - c, $fn = fn);
+        translate([0, 0, h - c]) cylinder(d1 = d, d2 = d - 2 * c, h = c, $fn = fn);
+    }
+    if (style == "knurled") difference() {
+        capped(knob_d, knob_h, 1.2);
+        for (a = [0 : 360 / 24 : 359], tw = [-50, 50]) rotate(a)
+            linear_extrude(knob_h - 2, twist = tw, slices = 24, $fn = 8) translate([r, 0]) rotate(45) square(1.6, center = true);
+    } else if (style == "jog") difference() {
+        capped(knob_d, knob_h, 1.5);
+        // shallow dish over the whole top
+        translate([0, 0, knob_h + 60 - 1.2]) sphere(r = 60, $fn = 160);
+        // finger dimple near the rim
+        translate([0, r - 7, knob_h + 5 - 2.6]) sphere(r = 5.5, $fn = 48);
+        // a fine ring on the side as a grip line
+        translate([0, 0, 3]) rotate_extrude($fn = 96) translate([r + 0.2, 0]) circle(d = 1.2, $fn = 16);
+    } else if (style == "skirted") difference() {
+        union() {
+            cylinder(d = knob_d, h = 2.4, $fn = 96);
+            translate([0, 0, 2.4]) cylinder(d1 = knob_d, d2 = knob_d - 8, h = 2, $fn = 96);
+            capped(knob_d - 8, knob_h, 1.2);
+        }
+        for (a = [0 : 360 / 18 : 359]) rotate(a) translate([(knob_d - 8) / 2 + 0.5, 0, 5])
+            cylinder(d = 2, h = knob_h, $fn = 16);
+        // pointer line across the top and down the skirt
+        translate([-0.6, 2, knob_h - 0.8]) cube([1.2, r, 1]);
+        translate([-0.6, r - 4.5, 1.4]) cube([1.2, 5, 4]);
+    } else if (style == "faceted") difference() {
+        intersection() {
+            cylinder(d = knob_d / cos(15), h = knob_h, $fn = 12);
+            cylinder(d1 = knob_d * 1.2, d2 = knob_d - 3, h = knob_h, $fn = 96);
+        }
+        translate([0, r - 4.5, knob_h - 0.8]) cylinder(d = 2.5, h = 1, $fn = 24);
+    } else if (style == "ringed") difference() {
+        capped(knob_d, knob_h, 2);
+        for (z = [3, 6, 9]) translate([0, 0, z]) rotate_extrude($fn = 96)
+            translate([r + 0.3, 0]) circle(d = 1.8, $fn = 16);
+        translate([0, r - 4.5, knob_h - 0.8]) cylinder(d = 2.5, h = 1, $fn = 24);
+    } else difference() {   // fluted
+        capped(knob_d, knob_h, 1.5);
+        for (a = [0 : 360 / 30 : 359]) rotate(a) translate([r + 0.6, 0, 2])
+            cylinder(d = 2.4, h = knob_h, $fn = 16);
+        translate([0, r - 4.5, knob_h - 0.8]) cylinder(d = 2.5, h = 1, $fn = 24);
+    }
+}
+
+// All knob styles side by side, for renders
+module knob_lineup() {
+    styles = ["fluted", "knurled", "jog", "skirted", "faceted", "ringed"];
+    for (i = [0 : 5]) translate([(i % 3) * 45, -floor(i / 3) * 52, 0]) {
+        color("#3a3a3c") knob(styles[i]);
+        color("#888") translate([0, -24, 0]) linear_extrude(0.6)
+            text(styles[i], size = 4.5, halign = "center", font = "Helvetica:style=Bold");
     }
 }
 
@@ -289,6 +346,7 @@ module oled_test() {
 
 // ---------------------------------------------------------------- output
 if (part == "oled_test") oled_test();
+else if (part == "knobs") knob_lineup();
 else if (part == "top") translate([0, 0, top_t]) rotate([180, 0, 0]) top_part();
 else if (part == "parts") {   // all printable parts laid out
     translate([-60, 0, top_t]) rotate([180, 0, 0]) top_part();

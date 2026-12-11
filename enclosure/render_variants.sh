@@ -1,6 +1,6 @@
 #!/bin/sh
 # Renders the design variants in renders/variants/. Each line is a set of overrides for cutpad_case.scad.
-cd "$(dirname "$0")" && mkdir -p renders/variants
+cd "$(dirname "$0")" && mkdir -p renders/variants renders/knobs
 render() {
   name=$1; shift
   openscad --backend manifold -D 'part="preview"' "$@" --camera=0,40,20,55,0,20,280 --imgsize=1000,800 \
@@ -16,3 +16,11 @@ render steep -D 'top_style="deck"' -D tilt=20 -D front_h=10 -D plate_d=92 -D sw_
   -D enc_y=24 -D oled_y=24 -D 'top_color="#2b2d31"' -D 'shell_color="#d9822b"'
 # 7. Divided: well style with a groove separating the control row from the keys, two-tone
 render divided -D 'top_style="well"' -D divider=true -D edge_r=2.5 -D 'top_color="#1f3b5c"' -D 'shell_color="#c9ccd3"'
+
+# Knob styles: lineup, and each one on the Soft design
+openscad --backend manifold -D 'part="knobs"' --camera=0,0,0,40,0,0,300 --viewall --autocenter --imgsize=1400,1000 \
+  --colorscheme=Tomorrow -o renders/knobs/lineup.png cutpad_case.scad
+for k in fluted knurled jog skirted faceted ringed; do
+  render ../knobs/soft_$k -D 'top_style="floating"' -D corner_r=18 -D edge_r=4 -D mag_inset=11 \
+    -D 'top_color="#f2f2f0"' -D 'shell_color="#f2f2f0"' -D "knob_style=\"$k\""
+done
