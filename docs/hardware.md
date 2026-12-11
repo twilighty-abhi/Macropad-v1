@@ -41,6 +41,10 @@ The OLED runs on I2C at 400 kHz, address **0x3C**. Some modules ship set to 0x3D
 
 ## Wiring diagram
 
+![CutPad wiring diagram](images/wiring.png)
+
+([SVG version](images/wiring.svg)). The same connections as text:
+
 ```
                       Seeed XIAO RP2040 (top view, USB-C up)
                             ┌───────[USB-C]───────┐

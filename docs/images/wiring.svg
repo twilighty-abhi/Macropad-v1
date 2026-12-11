@@ -1,0 +1,253 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1700' height='1180' viewBox='0 0 1700 1180'>
+<rect width='1700' height='1180' fill='white'/>
+<text x='40' y='56' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='34' fill='#111' text-anchor='start' font-weight='bold'>CutPad wiring</text>
+<text x='40' y='88' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='18' fill='#444' text-anchor='start' font-weight='normal'>Seeed XIAO RP2040 · 6 MX switches · EC11 encoder with push · SSD1306 128×64 I2C OLED. Every switch has its own pin; no diodes or resistors.</text>
+<rect x='720' y='250' width='240' height='450' rx='18' fill='#1e3a5f'/>
+<rect x='798.0' y='222' width='84' height='44' rx='10' fill='#9ca3af' stroke='#4b5563' stroke-width='3'/>
+<text x='840.0' y='214' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='15' fill='#374151' text-anchor='middle' font-weight='bold'>USB-C</text>
+<text x='840.0' y='640' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='20' fill='white' text-anchor='middle' font-weight='bold'>XIAO RP2040</text>
+<text x='840.0' y='664' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='15' fill='#cbd5e1' text-anchor='middle' font-weight='normal'>top view, USB-C up</text>
+<rect x='814.0' y='570' width='52' height='52' rx='6' fill='#111827'/>
+<text x='840.0' y='601' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='11' fill='#9ca3af' text-anchor='middle' font-weight='normal'>RP2040</text>
+<rect x='708' y='299' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='740' y='316' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='start' font-weight='bold'>D0</text>
+<rect x='708' y='354' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='740' y='371' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='start' font-weight='bold'>D1</text>
+<rect x='708' y='409' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='740' y='426' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='start' font-weight='bold'>D2</text>
+<rect x='708' y='464' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='740' y='481' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='start' font-weight='bold'>D3</text>
+<rect x='708' y='519' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='740' y='536' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='start' font-weight='bold'>D4 / SDA</text>
+<rect x='708' y='574' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='740' y='591' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='start' font-weight='bold'>D5 / SCL</text>
+<rect x='708' y='629' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='740' y='646' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='start' font-weight='bold'>D6</text>
+<rect x='948' y='299' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='940' y='316' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='end' font-weight='bold'>5V</text>
+<rect x='948' y='354' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='940' y='371' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='end' font-weight='bold'>GND</text>
+<rect x='948' y='409' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='940' y='426' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='end' font-weight='bold'>3V3</text>
+<rect x='948' y='464' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='940' y='481' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='end' font-weight='bold'>D10</text>
+<rect x='948' y='519' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='940' y='536' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='end' font-weight='bold'>D9</text>
+<rect x='948' y='574' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='940' y='591' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='end' font-weight='bold'>D8</text>
+<rect x='948' y='629' width='24' height='22' rx='4' fill='#d4a017'/>
+<text x='940' y='646' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='white' text-anchor='end' font-weight='bold'>D7</text>
+<text x='940' y='338' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='12' fill='#94a3b8' text-anchor='end' font-weight='normal'>(not used)</text>
+<rect x='210' y='150' width='200' height='270' rx='12' fill='#f3f4f6' stroke='#374151' stroke-width='3'/>
+<circle cx='300' cy='285' r='52' fill='#d1d5db' stroke='#374151' stroke-width='3'/>
+<circle cx='300' cy='285' r='22' fill='#9ca3af' stroke='#374151' stroke-width='2'/>
+<text x='300' y='136' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='19' fill='#111' text-anchor='middle' font-weight='bold'>EC11 rotary encoder</text>
+<text x='398' y='196' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#111' text-anchor='end' font-weight='bold'>A</text>
+<text x='398' y='241' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#111' text-anchor='end' font-weight='bold'>C</text>
+<text x='398' y='286' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#111' text-anchor='end' font-weight='bold'>B</text>
+<text x='398' y='346' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#111' text-anchor='end' font-weight='bold'>SW</text>
+<text x='398' y='391' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#111' text-anchor='end' font-weight='bold'>SW</text>
+<text x='222' y='356' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='13' fill='#555' text-anchor='start' font-weight='normal'>3-pin side:</text>
+<text x='222' y='374' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='13' fill='#555' text-anchor='start' font-weight='normal'>A · C (middle) · B</text>
+<text x='222' y='396' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='13' fill='#555' text-anchor='start' font-weight='normal'>2-pin side: push switch</text>
+<polyline points='410,190 560,190 560,310 720,310' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='410,190 560,190 560,310 720,310' fill='none' stroke='#16a34a' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='410,280 540,280 540,365 720,365' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='410,280 540,280 540,365 720,365' fill='none' stroke='#7c3aed' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='410,340 520,340 520,420 720,420' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='410,340 520,340 520,420 720,420' fill='none' stroke='#ea580c' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='410,235 460,235' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='410,235 460,235' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='460,235 460,249' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='460,235 460,249' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='442' y1='249' x2='478' y2='249' stroke='#111' stroke-width='3'/>
+<line x1='448' y1='255' x2='472' y2='255' stroke='#111' stroke-width='3'/>
+<line x1='454' y1='261' x2='466' y2='261' stroke='#111' stroke-width='3'/>
+<polyline points='410,385 440,385' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='410,385 440,385' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='440,385 440,399' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='440,385 440,399' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='422' y1='399' x2='458' y2='399' stroke='#111' stroke-width='3'/>
+<line x1='428' y1='405' x2='452' y2='405' stroke='#111' stroke-width='3'/>
+<line x1='434' y1='411' x2='446' y2='411' stroke='#111' stroke-width='3'/>
+<circle cx='410' cy='190' r='7' fill='#16a34a' stroke='white' stroke-width='2'/>
+<circle cx='410' cy='235' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='410' cy='280' r='7' fill='#7c3aed' stroke='white' stroke-width='2'/>
+<circle cx='410' cy='340' r='7' fill='#ea580c' stroke='white' stroke-width='2'/>
+<circle cx='410' cy='385' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<rect x='160' y='560' width='280' height='220' rx='10' fill='#1d4ed8'/>
+<rect x='184' y='600' width='200' height='140' fill='#0b1220'/>
+<text x='284.0' y='675' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#93c5fd' text-anchor='middle' font-weight='normal'>128×64</text>
+<text x='300.0' y='546' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='19' fill='#111' text-anchor='middle' font-weight='bold'>SSD1306 OLED (I2C, 0x3C)</text>
+<text x='428' y='606' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='15' fill='white' text-anchor='end' font-weight='bold'>GND</text>
+<text x='428' y='646' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='15' fill='white' text-anchor='end' font-weight='bold'>VCC</text>
+<text x='428' y='686' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='15' fill='white' text-anchor='end' font-weight='bold'>SCL</text>
+<text x='428' y='726' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='15' fill='white' text-anchor='end' font-weight='bold'>SDA</text>
+<polyline points='440,720 600,720 600,530 720,530' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='440,720 600,720 600,530 720,530' fill='none' stroke='#2563eb' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='440,680 580,680 580,585 720,585' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='440,680 580,680 580,585 720,585' fill='none' stroke='#d97706' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='440,600 470,600' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='440,600 470,600' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='470,600 470,614' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='470,600 470,614' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='452' y1='614' x2='488' y2='614' stroke='#111' stroke-width='3'/>
+<line x1='458' y1='620' x2='482' y2='620' stroke='#111' stroke-width='3'/>
+<line x1='464' y1='626' x2='476' y2='626' stroke='#111' stroke-width='3'/>
+<polyline points='440,640 490,640' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='440,640 490,640' fill='none' stroke='#dc2626' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<path d='M490,640 l14,-15 h64 v30 h-64 z' fill='#dc2626'/>
+<text x='536.0' y='646' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='white' text-anchor='middle' font-weight='bold'>3V3</text>
+<circle cx='440' cy='600' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='440' cy='640' r='7' fill='#dc2626' stroke='white' stroke-width='2'/>
+<circle cx='440' cy='680' r='7' fill='#d97706' stroke='white' stroke-width='2'/>
+<circle cx='440' cy='720' r='7' fill='#2563eb' stroke='white' stroke-width='2'/>
+<text x='160' y='808' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='14' fill='#b91c1c' text-anchor='start' font-weight='bold'>Pin order differs between modules:</text>
+<text x='160' y='828' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='14' fill='#b91c1c' text-anchor='start' font-weight='normal'>follow the labels printed on yours.</text>
+<polyline points='960,420 1010,420' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='960,420 1010,420' fill='none' stroke='#dc2626' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<path d='M1010,420 l14,-15 h64 v30 h-64 z' fill='#dc2626'/>
+<text x='1056.0' y='426' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='white' text-anchor='middle' font-weight='bold'>3V3</text>
+<polyline points='960,365 1000,365' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='960,365 1000,365' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='1000,365 1000,379' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='1000,365 1000,379' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='982' y1='379' x2='1018' y2='379' stroke='#111' stroke-width='3'/>
+<line x1='988' y1='385' x2='1012' y2='385' stroke='#111' stroke-width='3'/>
+<line x1='994' y1='391' x2='1006' y2='391' stroke='#111' stroke-width='3'/>
+<circle cx='960' cy='365' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='960' cy='420' r='7' fill='#dc2626' stroke='white' stroke-width='2'/>
+<rect x='1180' y='270' width='100' height='100' rx='10' fill='#f9fafb' stroke='#374151' stroke-width='3'/>
+<rect x='1208' y='298' width='44' height='44' rx='6' fill='#e5e7eb' stroke='#9ca3af' stroke-width='2'/>
+<text x='1230' y='327' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='18' fill='#111' text-anchor='middle' font-weight='bold'>B1</text>
+<text x='1188' y='312' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='11' fill='#6b7280' text-anchor='start' font-weight='normal'>pin</text>
+<rect x='1340' y='270' width='100' height='100' rx='10' fill='#f9fafb' stroke='#374151' stroke-width='3'/>
+<rect x='1368' y='298' width='44' height='44' rx='6' fill='#e5e7eb' stroke='#9ca3af' stroke-width='2'/>
+<text x='1390' y='327' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='18' fill='#111' text-anchor='middle' font-weight='bold'>B2</text>
+<text x='1348' y='312' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='11' fill='#6b7280' text-anchor='start' font-weight='normal'>pin</text>
+<rect x='1500' y='270' width='100' height='100' rx='10' fill='#f9fafb' stroke='#374151' stroke-width='3'/>
+<rect x='1528' y='298' width='44' height='44' rx='6' fill='#e5e7eb' stroke='#9ca3af' stroke-width='2'/>
+<text x='1550' y='327' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='18' fill='#111' text-anchor='middle' font-weight='bold'>B3</text>
+<text x='1508' y='312' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='11' fill='#6b7280' text-anchor='start' font-weight='normal'>pin</text>
+<rect x='1180' y='600' width='100' height='100' rx='10' fill='#f9fafb' stroke='#374151' stroke-width='3'/>
+<rect x='1208' y='628' width='44' height='44' rx='6' fill='#e5e7eb' stroke='#9ca3af' stroke-width='2'/>
+<text x='1230' y='657' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='18' fill='#111' text-anchor='middle' font-weight='bold'>B4</text>
+<text x='1188' y='642' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='11' fill='#6b7280' text-anchor='start' font-weight='normal'>pin</text>
+<rect x='1340' y='600' width='100' height='100' rx='10' fill='#f9fafb' stroke='#374151' stroke-width='3'/>
+<rect x='1368' y='628' width='44' height='44' rx='6' fill='#e5e7eb' stroke='#9ca3af' stroke-width='2'/>
+<text x='1390' y='657' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='18' fill='#111' text-anchor='middle' font-weight='bold'>B5</text>
+<text x='1348' y='642' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='11' fill='#6b7280' text-anchor='start' font-weight='normal'>pin</text>
+<rect x='1500' y='600' width='100' height='100' rx='10' fill='#f9fafb' stroke='#374151' stroke-width='3'/>
+<rect x='1528' y='628' width='44' height='44' rx='6' fill='#e5e7eb' stroke='#9ca3af' stroke-width='2'/>
+<text x='1550' y='657' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='18' fill='#111' text-anchor='middle' font-weight='bold'>B6</text>
+<text x='1508' y='642' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='11' fill='#6b7280' text-anchor='start' font-weight='normal'>pin</text>
+<text x='1180' y='240' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>Key switches (as seen from the top, same layout as the screen)</text>
+<polyline points='960,475 1120,475 1120,320 1180,320' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='960,475 1120,475 1120,320 1180,320' fill='none' stroke='#0891b2' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='960,530 1300,530 1300,320 1340,320' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='960,530 1300,530 1300,320 1340,320' fill='none' stroke='#db2777' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='960,585 1460,585 1460,320 1500,320' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='960,585 1460,585 1460,320 1500,320' fill='none' stroke='#65a30d' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='960,640 1030,640 1030,800 1460,800 1460,650 1500,650' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='960,640 1030,640 1030,800 1460,800 1460,650 1500,650' fill='none' stroke='#b45309' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='720,475 650,475 650,880 1140,880 1140,650 1180,650' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='720,475 650,475 650,880 1140,880 1140,650 1180,650' fill='none' stroke='#475569' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline points='720,640 680,640 680,840 1300,840 1300,650 1340,650' fill='none' stroke='white' stroke-width='13' stroke-linejoin='round'/>
+<polyline points='720,640 680,640 680,840 1300,840 1300,650 1340,650' fill='none' stroke='#0d9488' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/>
+<circle cx='1180' cy='320' r='7' fill='#0891b2' stroke='white' stroke-width='2'/>
+<polyline points='1255,370 1255,386' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='1255,370 1255,386' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='1237' y1='386' x2='1273' y2='386' stroke='#111' stroke-width='3'/>
+<line x1='1243' y1='392' x2='1267' y2='392' stroke='#111' stroke-width='3'/>
+<line x1='1249' y1='398' x2='1261' y2='398' stroke='#111' stroke-width='3'/>
+<circle cx='1255' cy='370' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='1340' cy='320' r='7' fill='#db2777' stroke='white' stroke-width='2'/>
+<polyline points='1415,370 1415,386' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='1415,370 1415,386' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='1397' y1='386' x2='1433' y2='386' stroke='#111' stroke-width='3'/>
+<line x1='1403' y1='392' x2='1427' y2='392' stroke='#111' stroke-width='3'/>
+<line x1='1409' y1='398' x2='1421' y2='398' stroke='#111' stroke-width='3'/>
+<circle cx='1415' cy='370' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='1500' cy='320' r='7' fill='#65a30d' stroke='white' stroke-width='2'/>
+<polyline points='1575,370 1575,386' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='1575,370 1575,386' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='1557' y1='386' x2='1593' y2='386' stroke='#111' stroke-width='3'/>
+<line x1='1563' y1='392' x2='1587' y2='392' stroke='#111' stroke-width='3'/>
+<line x1='1569' y1='398' x2='1581' y2='398' stroke='#111' stroke-width='3'/>
+<circle cx='1575' cy='370' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='1180' cy='650' r='7' fill='#475569' stroke='white' stroke-width='2'/>
+<polyline points='1255,700 1255,716' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='1255,700 1255,716' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='1237' y1='716' x2='1273' y2='716' stroke='#111' stroke-width='3'/>
+<line x1='1243' y1='722' x2='1267' y2='722' stroke='#111' stroke-width='3'/>
+<line x1='1249' y1='728' x2='1261' y2='728' stroke='#111' stroke-width='3'/>
+<circle cx='1255' cy='700' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='1340' cy='650' r='7' fill='#0d9488' stroke='white' stroke-width='2'/>
+<polyline points='1415,700 1415,716' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='1415,700 1415,716' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='1397' y1='716' x2='1433' y2='716' stroke='#111' stroke-width='3'/>
+<line x1='1403' y1='722' x2='1427' y2='722' stroke='#111' stroke-width='3'/>
+<line x1='1409' y1='728' x2='1421' y2='728' stroke='#111' stroke-width='3'/>
+<circle cx='1415' cy='700' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='1500' cy='650' r='7' fill='#b45309' stroke='white' stroke-width='2'/>
+<polyline points='1575,700 1575,716' fill='none' stroke='white' stroke-width='12' stroke-linejoin='round'/>
+<polyline points='1575,700 1575,716' fill='none' stroke='#111' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/>
+<line x1='1557' y1='716' x2='1593' y2='716' stroke='#111' stroke-width='3'/>
+<line x1='1563' y1='722' x2='1587' y2='722' stroke='#111' stroke-width='3'/>
+<line x1='1569' y1='728' x2='1581' y2='728' stroke='#111' stroke-width='3'/>
+<circle cx='1575' cy='700' r='7' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='960' cy='475' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='960' cy='530' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='960' cy='585' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='960' cy='640' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='720' cy='310' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='720' cy='365' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='720' cy='420' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='720' cy='475' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='720' cy='530' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='720' cy='585' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<circle cx='720' cy='640' r='5' fill='#111' stroke='white' stroke-width='2'/>
+<rect x='40' y='950' width='1620' height='200' rx='14' fill='#f8fafc' stroke='#cbd5e1' stroke-width='2'/>
+<text x='64' y='986' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='20' fill='#111' text-anchor='start' font-weight='bold'>Connections</text>
+<rect x='64' y='1006' width='28' height='18' rx='4' fill='#0891b2'/>
+<text x='104' y='1020' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>Key B1</text>
+<text x='254' y='1020' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D10</text>
+<rect x='64' y='1036' width='28' height='18' rx='4' fill='#db2777'/>
+<text x='104' y='1050' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>Key B2</text>
+<text x='254' y='1050' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D9</text>
+<rect x='64' y='1066' width='28' height='18' rx='4' fill='#65a30d'/>
+<text x='104' y='1080' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>Key B3</text>
+<text x='254' y='1080' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D8</text>
+<rect x='64' y='1096' width='28' height='18' rx='4' fill='#475569'/>
+<text x='104' y='1110' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>Key B4</text>
+<text x='254' y='1110' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D3</text>
+<rect x='364' y='1006' width='28' height='18' rx='4' fill='#0d9488'/>
+<text x='404' y='1020' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>Key B5</text>
+<text x='554' y='1020' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D6</text>
+<rect x='364' y='1036' width='28' height='18' rx='4' fill='#b45309'/>
+<text x='404' y='1050' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>Key B6</text>
+<text x='554' y='1050' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D7</text>
+<rect x='364' y='1066' width='28' height='18' rx='4' fill='#16a34a'/>
+<text x='404' y='1080' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>Encoder A</text>
+<text x='554' y='1080' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D0</text>
+<rect x='364' y='1096' width='28' height='18' rx='4' fill='#7c3aed'/>
+<text x='404' y='1110' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>Encoder B</text>
+<text x='554' y='1110' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D1</text>
+<rect x='664' y='1006' width='28' height='18' rx='4' fill='#ea580c'/>
+<text x='704' y='1020' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>Encoder push</text>
+<text x='854' y='1020' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D2</text>
+<rect x='664' y='1036' width='28' height='18' rx='4' fill='#2563eb'/>
+<text x='704' y='1050' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>OLED SDA</text>
+<text x='854' y='1050' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D4</text>
+<rect x='664' y='1066' width='28' height='18' rx='4' fill='#d97706'/>
+<text x='704' y='1080' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>OLED SCL</text>
+<text x='854' y='1080' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ D5</text>
+<rect x='664' y='1096' width='28' height='18' rx='4' fill='#dc2626'/>
+<text x='704' y='1110' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='normal'>OLED VCC</text>
+<text x='854' y='1110' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='17' fill='#111' text-anchor='start' font-weight='bold'>→ 3V3</text>
+<text x='1260' y='986' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='20' fill='#111' text-anchor='start' font-weight='bold'>Ground (⏚)</text>
+<text x='1260' y='1020' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#333' text-anchor='start' font-weight='normal'>Every ⏚ is the same GND wire: the other leg of</text>
+<text x='1260' y='1046' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#333' text-anchor='start' font-weight='normal'>all 6 switches, encoder C (middle pin), one</text>
+<text x='1260' y='1072' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#333' text-anchor='start' font-weight='normal'>push-switch pin and OLED GND → XIAO GND.</text>
+<text x='1260' y='1098' font-family='-apple-system,Helvetica,Arial,sans-serif' font-size='16' fill='#b91c1c' text-anchor='start' font-weight='normal'>Knob turns the wrong way? Swap D0 and D1.</text>
+</svg>
