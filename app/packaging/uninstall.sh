@@ -55,6 +55,13 @@ if [[ -f "$AGENT" ]] || launchctl print "gui/$(id -u)/com.cutpad.companion" >/de
   echo "Removed companion LaunchAgent"
 fi
 
+# cutpad CLI links that build_app.sh made (only links into a CutPad.app; never a real file).
+for l in /usr/local/bin/cutpad "$HOME/.local/bin/cutpad"; do
+  if [[ -L "$l" && "$(readlink "$l")" == */CutPad.app/Contents/Helpers/cutpad ]]; then
+    rm -f "$l" && echo "Removed $l"
+  fi
+done
+
 for p in "${APPS[@]}"; do
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$p" >/dev/null 2>&1
   rm -rf "$p" && echo "Removed $p"
