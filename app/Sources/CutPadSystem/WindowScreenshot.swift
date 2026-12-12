@@ -17,8 +17,10 @@ enum WindowScreenshot {
     static func meetingWindowID() -> CGWindowID? {
         guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                     kCGNullWindowID) as? [[String: Any]] else { return nil }
-        let pids: [pid_t: String] = Dictionary(uniqueKeysWithValues: NSWorkspace.shared.runningApplications
-            .compactMap { app in app.bundleIdentifier.map { (app.processIdentifier, $0) } })
+        // uniquingKeysWith: several apps can report the same pid (e.g. -1 while launching).
+        let pids: [pid_t: String] = Dictionary(NSWorkspace.shared.runningApplications
+            .compactMap { app in app.bundleIdentifier.map { (app.processIdentifier, $0) } },
+            uniquingKeysWith: { a, _ in a })
         // Normal app windows (layer 0) of reasonable size, in front-to-back order.
         let windows = info.filter { w in
             (w[kCGWindowLayer as String] as? Int) == 0 &&

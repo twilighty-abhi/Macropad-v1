@@ -118,7 +118,7 @@ public final class OutputVolumeMonitor: ObservableObject {
     }
 
     private func set(volume v: Float?, muted m: Bool, name: String?) {
-        let v = v.map { min(1, max(0, $0)) }
+        let v = v.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }   // a driver can report NaN
         if v != volume { volume = v }
         if m != muted { muted = m }
         if name != deviceName { deviceName = name }

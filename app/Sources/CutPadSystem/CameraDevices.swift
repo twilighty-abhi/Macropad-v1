@@ -19,6 +19,8 @@ enum CameraDevices {
         var size: UInt32 = 0
         guard CMIOObjectGetPropertyDataSize(system, &a, 0, nil, &size) == noErr, size > 0 else { return [] }
         let count = Int(size) / MemoryLayout<CMIOObjectID>.size
+        guard count > 0 else { return [] }   // (an empty array has no baseAddress)
+        size = UInt32(count * MemoryLayout<CMIOObjectID>.size)
         var ids = [CMIOObjectID](repeating: 0, count: count)
         var used: UInt32 = 0
         let st = ids.withUnsafeMutableBytes { buf in
