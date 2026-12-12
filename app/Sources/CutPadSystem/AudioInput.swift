@@ -148,8 +148,11 @@ extension AudioInput {
     static func inputCapturingBundleIDs() -> [String] {
         var a = addr(kAudioHardwarePropertyProcessObjectList)
         var size: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(system, &a, 0, nil, &size) == noErr, size > 0 else { return [] }
-        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyDataSize(system, &a, 0, nil, &size) == noErr else { return [] }
+        let count = Int(size) / MemoryLayout<AudioObjectID>.size
+        guard count > 0 else { return [] }
+        size = UInt32(count * MemoryLayout<AudioObjectID>.size)   // never more than the buffer holds
+        var ids = [AudioObjectID](repeating: 0, count: count)
         guard AudioObjectGetPropertyData(system, &a, 0, nil, &size, &ids) == noErr else { return [] }
         var out: [String] = []
         for id in ids {
@@ -171,42 +174,50 @@ extension AudioInput {
 }
 
 /// `AudioInput.meetingAppCapturingInput()` with the per-process bundle IDs cached: a process
-/// object's bundle ID never changes, so each poll reads the process list once and then
-/// `IsRunningInput` only for browser/meeting-app processes (instead of two CoreAudio IPC
-/// round trips for every audio process on the system).
+/// object's bundle ID never changes, so a poll reads `IsRunningInput` only for browser /
+/// meeting-app processes (instead of two CoreAudio IPC round trips for every audio process).
+/// While `listTracked` (a ProcessObjectList listener calls invalidate()), the process list
+/// itself is cached too, so a poll with no browser/meeting app among the audio processes
+/// (e.g. only a voice-note app holding the mic) costs no IPC at all.
 final class CaptureScanner {
     /// Process object id -> is a meeting-capable app (browser / meeting app).
     private var isMeetingApp: [AudioObjectID: Bool] = [:]
+    private var meetingIds: [AudioObjectID] = []
+    private var listValid = false
+    var listTracked = false { didSet { listValid = false } }
+
+    func invalidate() { listValid = false }
 
     func meetingAppCapturing() -> Bool {
+        if !listValid || !listTracked {
+            guard let ids = Self.processIds() else { isMeetingApp.removeAll(); meetingIds = []; return false }
+            if isMeetingApp.count > ids.count * 2 + 16 {
+                let live = Set(ids)
+                isMeetingApp = isMeetingApp.filter { live.contains($0.key) }
+            }
+            meetingIds = ids.filter { id in
+                if let known = isMeetingApp[id] { return known }
+                let bid = Self.bundleID(id) ?? ""     // no bundle ID: never a meeting app
+                let hit = AudioInput.meetingCapturePrefixes.contains { bid.hasPrefix($0) }
+                isMeetingApp[id] = hit
+                return hit
+            }
+            listValid = true
+        }
+        let running = AudioInput.addr(kAudioProcessPropertyIsRunningInput)
+        return meetingIds.contains { AudioInput.getUInt32($0, running) == 1 }
+    }
+
+    private static func processIds() -> [AudioObjectID]? {
         var a = AudioInput.addr(kAudioHardwarePropertyProcessObjectList)
         var size: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(AudioInput.system, &a, 0, nil, &size) == noErr, size > 0 else {
-            isMeetingApp.removeAll()
-            return false
-        }
-        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
-        guard AudioObjectGetPropertyData(AudioInput.system, &a, 0, nil, &size, &ids) == noErr else { return false }
-        ids = Array(ids.prefix(Int(size) / MemoryLayout<AudioObjectID>.size))
-        if isMeetingApp.count > ids.count * 2 + 16 {
-            let live = Set(ids)
-            isMeetingApp = isMeetingApp.filter { live.contains($0.key) }
-        }
-        var found = false
-        for id in ids {
-            let meetingApp: Bool
-            if let known = isMeetingApp[id] {
-                meetingApp = known
-            } else {
-                let bid = Self.bundleID(id) ?? ""     // no bundle ID: never a meeting app
-                meetingApp = AudioInput.meetingCapturePrefixes.contains { bid.hasPrefix($0) }
-                isMeetingApp[id] = meetingApp
-            }
-            if meetingApp, !found, AudioInput.getUInt32(id, AudioInput.addr(kAudioProcessPropertyIsRunningInput)) == 1 {
-                found = true
-            }
-        }
-        return found
+        guard AudioObjectGetPropertyDataSize(AudioInput.system, &a, 0, nil, &size) == noErr else { return nil }
+        let count = Int(size) / MemoryLayout<AudioObjectID>.size
+        guard count > 0 else { return nil }
+        size = UInt32(count * MemoryLayout<AudioObjectID>.size)   // never more than the buffer holds
+        var ids = [AudioObjectID](repeating: 0, count: count)
+        guard AudioObjectGetPropertyData(AudioInput.system, &a, 0, nil, &size, &ids) == noErr else { return nil }
+        return Array(ids.prefix(Int(size) / MemoryLayout<AudioObjectID>.size))
     }
 
     private static func bundleID(_ id: AudioObjectID) -> String? {

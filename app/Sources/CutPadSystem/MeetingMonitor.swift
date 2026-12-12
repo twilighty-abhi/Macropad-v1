@@ -1,5 +1,6 @@
 // Meeting detection (spec §5): mic/camera "running somewhere" -> debounced inMeeting,
 // meeting profile from browser tab URLs, and system-level mic mute.
+import AppKit
 import Combine
 import CoreAudio
 import CoreMediaIO
@@ -15,6 +16,9 @@ final class MeetingMonitorImpl {
     /// Same poll while an extension is connected (the heuristic isn't used then; this only
     /// keeps micInUse roughly current for the UI and for a later disconnect).
     static let slowPollInterval: TimeInterval = 5
+    /// CoreAudio/CMIO listener bursts (device switch, several elements changing) collapse into
+    /// at most one refresh per interval.
+    static let coalesce: TimeInterval = 0.1
     static let savedVolumeKeyPrefix = "CutPadSavedInputVolume."
 
     private weak var monitor: MeetingMonitor?
@@ -43,6 +47,14 @@ final class MeetingMonitorImpl {
     private var onWork: DispatchWorkItem?
     private var offWork: DispatchWorkItem?
     private var resolving = false
+    private var refreshPending = false
+    private var lastRefresh = Date.distantPast
+    private var mutePending = false
+    /// Displays asleep / session locked: nobody is in a meeting at this Mac, so the capture
+    /// poll pauses (listeners keep running; see updatePollTimer()).
+    private var screensAsleep = false
+    private var screenLocked = false
+    private var sleepObservers: [(NotificationCenter, NSObjectProtocol)] = []
 
     // Heuristic (§5) result, published only while no bridge client is connected.
     private var hInMeeting = false
@@ -61,6 +73,7 @@ final class MeetingMonitorImpl {
         guard !started else { return }
         started = true
         attachSystemListeners()
+        observeScreenSleep()
         refresh()
     }
 
@@ -72,6 +85,10 @@ final class MeetingMonitorImpl {
         onWork?.cancel(); onWork = nil
         offWork?.cancel(); offWork = nil
         stopUrlTimer()
+        for (c, o) in sleepObservers { c.removeObserver(o) }
+        sleepObservers = []
+        screensAsleep = false; screenLocked = false
+        capture.listTracked = false
         removeAudio(&deviceAudioListeners)
         removeAudio(&systemAudioListeners)
         removeCamera(&deviceCameraListeners)
@@ -164,12 +181,44 @@ final class MeetingMonitorImpl {
     }
 
     private func attachSystemListeners() {
-        let fire = onMain { $0.refresh() }
+        let fire = onMain { $0.scheduleRefresh() }
         let defAddr = AudioInput.addr(kAudioHardwarePropertyDefaultInputDevice)
         addAudio(AudioInput.system, defAddr, &systemAudioListeners) { _, _ in fire() }
 
         let devsAddr = CameraDevices.devicesAddr
         addCamera(CameraDevices.system, devsAddr, &systemCameraListeners) { _, _ in fire() }
+
+        // Audio process objects come and go: the scanner re-reads its cached list only then.
+        let procs = AudioInput.addr(kAudioHardwarePropertyProcessObjectList)
+        let before = systemAudioListeners.count
+        let invalidate = onMain { $0.capture.invalidate() }
+        addAudio(AudioInput.system, procs, &systemAudioListeners) { _, _ in invalidate() }
+        capture.listTracked = systemAudioListeners.count > before
+    }
+
+    private func observeScreenSleep() {
+        let ws = NSWorkspace.shared.notificationCenter
+        let dn = DistributedNotificationCenter.default()
+        let pairs: [(NotificationCenter, String, lock: Bool, on: Bool)] = [
+            (ws, NSWorkspace.screensDidSleepNotification.rawValue, false, true),
+            (ws, NSWorkspace.screensDidWakeNotification.rawValue, false, false),
+            (dn, "com.apple.screenIsLocked", true, true),
+            (dn, "com.apple.screenIsUnlocked", true, false),
+        ]
+        for (center, name, lock, on) in pairs {
+            let o = center.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.setIdle(lock: lock, on) }
+            }
+            sleepObservers.append((center, o))
+        }
+    }
+
+    private func setIdle(lock: Bool, _ v: Bool) {
+        guard started, (lock ? screenLocked : screensAsleep) != v else { return }
+        if lock { screenLocked = v } else { screensAsleep = v }
+        // Back at the Mac: catch up on whatever changed while the poll was paused.
+        if !screensAsleep && !screenLocked { refreshCapture() }
+        updatePollTimer()
     }
 
     private func addAudio(_ obj: AudioObjectID, _ a: AudioObjectPropertyAddress,
@@ -212,17 +261,19 @@ final class MeetingMonitorImpl {
         removeAudio(&deviceAudioListeners)
         inputDevice = dev
         guard let dev else { return }
-        let fire = onMain { $0.refresh() }
-        var addrs = [AudioInput.addr(kAudioDevicePropertyDeviceIsRunningSomewhere)]
-        addrs += AudioInput.muteAddrs()
-        addrs += AudioInput.volumeAddrs()
-        for a in addrs { addAudio(dev, a, &deviceAudioListeners) { _, _ in fire() } }
+        let fire = onMain { $0.scheduleRefresh() }
+        addAudio(dev, AudioInput.addr(kAudioDevicePropertyDeviceIsRunningSomewhere), &deviceAudioListeners) { _, _ in fire() }
+        // Volume/mute only change micMuted: no need for a device/camera/capture rescan.
+        let muteFire = onMain { $0.scheduleMuteRead() }
+        for a in AudioInput.muteAddrs() + AudioInput.volumeAddrs() {
+            addAudio(dev, a, &deviceAudioListeners) { _, _ in muteFire() }
+        }
     }
 
     private func attachCameras(_ ids: [CMIOObjectID]) {
         removeCamera(&deviceCameraListeners)
         cameraIds = ids
-        let fire = onMain { $0.refresh() }
+        let fire = onMain { $0.scheduleRefresh() }
         for id in ids { addCamera(id, CameraDevices.runningAddr, &deviceCameraListeners) { _, _ in fire() } }
     }
 
@@ -233,8 +284,33 @@ final class MeetingMonitorImpl {
         if m[keyPath: kp] != v { m[keyPath: kp] = v }
     }
 
+    /// Listener entry point: at most one refresh() per `coalesce` (cf. OutputVolumeMonitor.scheduleRead).
+    private func scheduleRefresh() {
+        guard started, !refreshPending else { return }
+        let wait = max(0, Self.coalesce - Date().timeIntervalSince(lastRefresh))
+        if wait == 0 { refresh(); return }
+        refreshPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            MainActor.assumeIsolated { self?.refreshPending = false; self?.refresh() }
+        }
+    }
+
+    private func scheduleMuteRead() {
+        guard started, !mutePending else { return }
+        mutePending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.coalesce) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.mutePending = false
+                guard self.started, let m = self.monitor else { return }
+                self.set(\.micMuted, self.inputDevice.map(AudioInput.isMuted) ?? false, on: m)
+            }
+        }
+    }
+
     func refresh() {
         guard started, let m = monitor else { return }
+        lastRefresh = Date()
         let dev = AudioInput.defaultInputDevice()
         if dev != inputDevice { attachInputDevice(dev) }
         let cams = CameraDevices.devices()
@@ -259,7 +335,8 @@ final class MeetingMonitorImpl {
     }
 
     private func updatePollTimer() {
-        let want: TimeInterval = !micDeviceRunning || !started ? 0
+        let idle = screensAsleep || screenLocked
+        let want: TimeInterval = !micDeviceRunning || !started || idle ? 0
             : (hadBridgeClients ? Self.slowPollInterval : Self.pollInterval)
         if want == pollTimerInterval { return }
         pollTimer?.invalidate(); pollTimer = nil
@@ -399,8 +476,8 @@ final class MeetingMonitorImpl {
             return nil
         }
         guard AudioInput.canSetVolume(dev) else { return "input device can't be muted" }
-        if let v = AudioInput.readVolume(dev), v > 0.0001 {
-            UserDefaults.standard.set(Double(v), forKey: volumeKey(dev))
+        if let v = AudioInput.readVolume(dev), v.isFinite, v > 0.0001 {
+            UserDefaults.standard.set(Double(min(v, 1)), forKey: volumeKey(dev))
         }
         guard AudioInput.setVolume(dev, 0) else { return "couldn't set input volume" }
         lastMuteMethod = "volume"
@@ -410,7 +487,8 @@ final class MeetingMonitorImpl {
     private func unmute(_ dev: AudioDeviceID) -> String? {
         if AudioInput.readMute(dev) == true { _ = AudioInput.setMuteFlag(dev, false) }
         let key = volumeKey(dev)
-        let saved = UserDefaults.standard.object(forKey: key) as? Double
+        // Defaults are user-editable: only a sane saved level is restored.
+        let saved = (UserDefaults.standard.object(forKey: key) as? Double).flatMap { $0.isFinite && $0 > 0 && $0 <= 1 ? $0 : nil }
         if let v = AudioInput.readVolume(dev), v <= 0.0001, AudioInput.canSetVolume(dev) {
             _ = AudioInput.setVolume(dev, Float32(saved ?? 0.75))
         }
