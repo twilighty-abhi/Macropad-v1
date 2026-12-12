@@ -64,6 +64,11 @@ public final class MeetingBridge: ObservableObject {
     public static let defaultPort: UInt16 = 47613
     /// Error returned by meeting commands when no call is active (the app shows `NO CALL`).
     public static let noCallError = "no active call"
+    /// Any extension ID passes the Origin check (it's loaded unpacked, so the ID varies), so
+    /// bound what one misbehaving client can make us hold.
+    static let maxConnections = 8
+    static let maxTabsPerConnection = 16
+    static let maxMessageSize = 64 << 10
 
     @Published public private(set) var clients: [BridgeClient] = [] { didSet { if clients != oldValue { didChange.send() } } }
     /// Most recently updated tab state with inCall == true (nil when none / all stale).
@@ -155,7 +160,7 @@ public final class MeetingBridge: ObservableObject {
     private func log(_ s: String) {
         onLog?(s)
         if Self.debug {
-            FileHandle.standardError.write(Data("[bridge] \(s)\n".utf8))
+            try? FileHandle.standardError.write(contentsOf: Data("[bridge] \(s)\n".utf8))
         }
     }
 
@@ -163,7 +168,7 @@ public final class MeetingBridge: ObservableObject {
         guard running, listener == nil else { return }
         let ws = NWProtocolWebSocket.Options()
         ws.autoReplyPing = true
-        ws.maximumMessageSize = 1 << 20
+        ws.maximumMessageSize = Self.maxMessageSize
         ws.setClientRequestHandler(.main) { [weak self] _, headers in
             let origin = headers.first { $0.name.lowercased() == "origin" }?.value ?? ""
             let ok = origin.hasPrefix("chrome-extension://")
@@ -177,7 +182,8 @@ public final class MeetingBridge: ObservableObject {
         params.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)
         params.acceptLocalOnly = true
         params.allowLocalEndpointReuse = false
-        params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: port)!)
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else { fail("Bad bridge port \(port)"); return }
+        params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: nwPort)
         let l: NWListener
         do {
             l = try NWListener(using: params)
@@ -215,7 +221,7 @@ public final class MeetingBridge: ObservableObject {
 
     private func fail(_ msg: String) {
         lastError = msg
-        log("\(msg); retrying in \(Int(retryInterval)) s")
+        log("\(msg); retrying in \(retryInterval.formatted()) s")
         retryWork?.cancel()
         let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.listen() } }
         retryWork = w
@@ -225,6 +231,11 @@ public final class MeetingBridge: ObservableObject {
     // MARK: connections
 
     private func accept(_ nw: NWConnection) {
+        guard conns.count < Self.maxConnections else {
+            nw.cancel()
+            log("rejected connection: already \(conns.count) open")
+            return
+        }
         let c = Conn(id: nextConnId, nw: nw)
         nextConnId += 1
         conns[c.id] = c
@@ -299,11 +310,16 @@ public final class MeetingBridge: ObservableObject {
             if let i = clients.firstIndex(where: { $0.id == c.id }) { clients[i].browser = b }
             log("client \(c.id) hello: \(b ?? "?") v\(o["version"].map { "\($0)" } ?? "?")")
         case "state":
-            guard let tab = o["tab"] as? String, !tab.isEmpty else { return }
+            guard let tab = o["tab"] as? String, !tab.isEmpty, tab.utf8.count <= 200 else { return }
+            if tabConn[tab] != c.id,
+               tabConn.values.lazy.filter({ $0 == c.id }).count >= Self.maxTabsPerConnection {
+                log("client \(c.id): ignoring state for \(tab) (over \(Self.maxTabsPerConnection) tabs)")
+                return
+            }
             let prefix = tab.split(separator: ":", maxSplits: 1).first.map(String.init) ?? ""
             let call = MeetingCall(
                 tab: tab,
-                site: o["site"] as? String ?? "",
+                site: String((o["site"] as? String ?? "").prefix(40)),
                 inCall: o["inCall"] as? Bool ?? false,
                 mic: Self.norm(o["mic"], ["on", "off"]),
                 cam: Self.norm(o["cam"], ["on", "off"]),

@@ -107,22 +107,31 @@ public enum MeetingTabControl {
 
     static func focus(_ t: Tab) async -> Bool {
         let script: String
+        var args: [String] = []
         if t.bundleID == "company.thebrowser.dia" {
+            // Profile name and tab id come from the browser: pass them as arguments, never
+            // spliced into the source (a quote or backslash in a profile name would break out).
+            args = [t.profile, t.tabID]
             script = """
-            tell application "Dia"
-              activate
-              repeat with w in windows
-                repeat with p in profiles of w
-                  if name of p is "\(t.profile.replacingOccurrences(of: "\"", with: "\\\""))" then
-                    focus (first tab of p whose id is "\(t.tabID)")
-                    return
-                  end if
+            on run argv
+              set profName to item 1 of argv
+              set tabID to item 2 of argv
+              tell application "Dia"
+                activate
+                repeat with w in windows
+                  repeat with p in profiles of w
+                    if name of p is profName then
+                      focus (first tab of p whose id is tabID)
+                      return
+                    end if
+                  end repeat
                 end repeat
-              end repeat
-              error "meeting tab not found"
-            end tell
+                error "meeting tab not found"
+              end tell
+            end run
             """
         } else {
+            // appName is from the static `browsers` table; window/tab are Ints.
             script = """
             tell application "\(t.appName)"
               set active tab index of window \(t.window) to \(t.tab)
@@ -131,7 +140,7 @@ public enum MeetingTabControl {
             end tell
             """
         }
-        return await Subprocess.run("/usr/bin/osascript", ["-"], stdin: script, timeout: 4).status == 0
+        return await Subprocess.run("/usr/bin/osascript", ["-"] + args, stdin: script, timeout: 4).status == 0
     }
 
     /// Bring the meeting tab forward, wait until its browser is really frontmost (never type

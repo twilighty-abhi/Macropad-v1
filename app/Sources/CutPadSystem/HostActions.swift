@@ -96,11 +96,30 @@ enum HostActionRunnerImpl {
         }
     }
 
+    /// Extensions that run code or install things when opened.
+    static let launchableExtensions: Set<String> = [
+        "app", "command", "tool", "sh", "terminal", "workflow", "pkg", "mpkg", "scpt", "scptd",
+        "applescript", "action", "prefpane", "osax", "fileloc", "inetloc", "webloc",
+    ]
+
+    /// open_url is for web pages, mail and app URL schemes; a `file:` URL that would launch
+    /// something (app bundle, script, installer, executable) is refused. Use open_app / shell.
+    static func refusedFileURL(_ url: URL) -> String? {
+        let u = URL(fileURLWithPath: url.path).standardizedFileURL.resolvingSymlinksInPath()
+        let path = u.path
+        var isDir: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
+        let refuse = launchableExtensions.contains(u.pathExtension.lowercased())
+            || (exists && !isDir.boolValue && FileManager.default.isExecutableFile(atPath: path))
+        return refuse ? "open_url: refusing to open \(u.lastPathComponent) (use open_app or shell)" : nil
+    }
+
     @MainActor
     static func openURL(_ arg: String) async -> String? {
         guard let url = URL(string: arg), let scheme = url.scheme, !scheme.isEmpty else {
             return "bad URL: \(arg.prefix(60))"
         }
+        if scheme.lowercased() == "file", let why = refusedFileURL(url) { return why }
         let ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
             NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration()) { _, err in
                 c.resume(returning: err == nil)
