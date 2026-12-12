@@ -115,6 +115,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>LSEnvironment</key><dict><key>MallocSpaceEfficient</key><string>1</string></dict>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+  <key>NSSupportsAutomaticTermination</key><false/>
+  <key>NSSupportsSuddenTermination</key><false/>
   <key>NSHumanReadableCopyright</key><string>Copyright © $(date +%Y) CutPad contributors. Licensed under the GNU GPL v3.</string>
   <key>NSAppleEventsUsageDescription</key><string>CutPad reads the URLs of open browser tabs to tell which meeting (Google Meet, Zoom) is running, so it can switch the pad to the right profile.</string>
 </dict>

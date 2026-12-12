@@ -110,7 +110,7 @@ struct MenuBarContent: View {
             .keyboardShortcut(",")
 
         Divider()
-        Button("Quit CutPad") { NSApp.terminate(nil) }
+        Button("Quit CutPad") { AppDelegate.quitRequested = true; NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 

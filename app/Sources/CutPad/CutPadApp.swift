@@ -2,11 +2,19 @@
 // otherwise the menu-bar app starts.
 import AppKit
 import CutPadSystem
+import os
 import SwiftUI
+
+/// App lifecycle events in the unified log, so an unexpected exit can be explained later:
+/// `log show --predicate 'subsystem == "com.cutpad.app"' --last 1d`
+let lifecycleLog = Logger(subsystem: "com.cutpad.app", category: "lifecycle")
 
 @main
 enum Entry {
     static func main() {
+        // A write to a pipe or socket whose reader has gone (a finished osascript, a closed
+        // CLI client) must fail with EPIPE, not kill the whole app with SIGPIPE.
+        signal(SIGPIPE, SIG_IGN)
         // `CutPad --profiles-hash <file>`: content hash used for "older app default" detection.
         if let i = CommandLine.arguments.firstIndex(of: "--profiles-hash"), i + 1 < CommandLine.arguments.count {
             let doc = (try? Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[i + 1]))).flatMap { try? ProfileCoding.decode($0) }
@@ -23,10 +31,17 @@ enum Entry {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var model: AppModel!
+    /// Set by the menu bar's "Quit CutPad", the one place a quit is always meant.
+    static var quitRequested = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Move-to-Applications, first-run login item, `--unregister-login-item` (Install.swift).
         if Install.handleLaunch() { return }
+        // CutPad has no window most of the time, which makes it look idle to macOS. It drives
+        // the pad all day, so it must never be quit silently by automatic or sudden termination.
+        ProcessInfo.processInfo.disableAutomaticTermination("CutPad drives the macropad")
+        ProcessInfo.processInfo.disableSuddenTermination()
+        lifecycleLog.notice("launched \(Bundle.main.bundleURL.path, privacy: .public) pid \(getpid())")
         // Agent app: menu bar only until the main window is opened (LSUIElement in the .app;
         // set explicitly too so `swift run` behaves the same).
         if !WindowTracker.shared.mainWindowVisible {
@@ -38,6 +53,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// ⌘Q pressed while CutPad is the active app but shows no window (just after its window
+    /// closed, before focus moved on) was meant for some other app: don't quit the menu bar
+    /// app for it. Quit from the menu bar item, a Quit Apple event (logout, restart, the
+    /// installer) or ⌘Q with a CutPad window open still quits.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let isQuitEvent = event?.eventClass == kCoreEventClass && event?.eventID == kAEQuitApplication
+        if AppDelegate.quitRequested || isQuitEvent || WindowTracker.shared.mainWindowVisible {
+            lifecycleLog.notice("quitting (\(AppDelegate.quitRequested ? "menu" : isQuitEvent ? "quit event" : "window open", privacy: .public))")
+            return .terminateNow
+        }
+        lifecycleLog.notice("ignored a quit with no CutPad window open")
+        return .terminateCancel
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         AppDelegate.model.store.saveNow()
@@ -136,7 +166,7 @@ final class WindowTracker: NSObject, NSWindowDelegate {
     }
 
     func opened(_ id: String) {
-        if ProcessInfo.processInfo.environment["CUTPAD_DEBUG"] != nil { FileHandle.standardError.write("window opened: \(id)\n".data(using: .utf8)!) }
+        if ProcessInfo.processInfo.environment["CUTPAD_DEBUG"] != nil { try? FileHandle.standardError.write(contentsOf: Data("window opened: \(id)\n".utf8)) }
         open.insert(id)
         NSApp.setActivationPolicy(.regular)
         DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) }
@@ -146,7 +176,10 @@ final class WindowTracker: NSObject, NSWindowDelegate {
         open.remove(id)
         if open.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                if self.open.isEmpty { NSApp.setActivationPolicy(.accessory) }
+                guard self.open.isEmpty else { return }
+                NSApp.setActivationPolicy(.accessory)
+                // Give focus back, so the next ⌘Q or shortcut goes to the app underneath.
+                NSApp.hide(nil)
             }
         }
     }

@@ -162,7 +162,7 @@ final class ControlServer: @unchecked Sendable {
 
     static func log(_ s: String) {
         if ProcessInfo.processInfo.environment["CUTPAD_DEBUG"] != nil {
-            FileHandle.standardError.write(Data("control: \(s)\n".utf8))
+            try? FileHandle.standardError.write(contentsOf: Data("control: \(s)\n".utf8))
         }
     }
 

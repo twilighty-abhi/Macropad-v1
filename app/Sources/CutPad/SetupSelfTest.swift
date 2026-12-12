@@ -67,7 +67,7 @@ extension SelfTest {
         do { _ = try store.importData(Data(#"{"version":1,"profiles":[]}"#.utf8)); check(false, "import: empty → error") }
         catch { check((error as? ProfileTransferError) == .empty, "import: empty file → error") }
         var broken = ProfilesDoc(profiles: [Profile.blank(id: "x", name: "X")])
-        broken.profiles[0].keys.removeLast()
+        broken.profiles[0].keys[0].label = "TOOLONGLABEL"   // (a short key list is padded on load, so not that)
         do { _ = try store.importData(try ProfileCoding.pretty(broken)); check(false, "import: invalid profile → error") }
         catch {
             if case .invalid? = error as? ProfileTransferError { check(store.doc.profiles.count == count, "import: invalid profile rejected") }

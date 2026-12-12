@@ -81,7 +81,8 @@ enum Validator {
                     else if p.enabled, disabled.contains(to) {
                         warn("\(tag) \(where_): switches to “\(to)”, which is disabled, so it isn't on the pad", slot)
                     }
-                case .multi(let steps, _):
+                case .multi(let steps, let delay):
+                    if let d = delay, d < 0 || d > 10_000 { err("\(tag) \(where_): step delay must be 0–10000 ms", slot) }
                     for (i, s) in steps.enumerated() { checkAction(s, "\(where_) step \(i + 1)", slot) }
                 case .host(let h, let arg):
                     if h.isEmpty { err("\(tag) \(where_): Mac action not chosen", slot) }

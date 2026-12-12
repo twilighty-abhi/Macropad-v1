@@ -193,7 +193,7 @@ struct KeySettings: View {
     private func holdBinding(_ kp: WritableKeyPath<Hold, Action>) -> Binding<Action> {
         let i = index
         return Binding(get: { key.hold?[keyPath: kp] ?? .none }, set: { v in
-            editor.edit(profile.uid, "Change Hold Action", coalesce: "k\(i).hold") { p in p.keys[i].hold?[keyPath: kp] = v }
+            editor.edit(profile.uid, "Change Hold Action", coalesce: "k\(i).hold") { p in p.padKeys(); p.keys[i].hold?[keyPath: kp] = v }
         })
     }
 
@@ -230,7 +230,7 @@ struct KeySettings: View {
                         .help(key.double != nil ? "Not available while the key has a double-click action"
                                                 : "The key must be tapped twice within 1 s (e.g. Leave meeting)")
                     Picker("Live label", selection: Binding(get: { key.bind ?? "" }, set: { v in
-                        editor.edit(profile.uid, "Change Live Label") { p in p.keys[index].bind = v.isEmpty ? nil : v }
+                        editor.edit(profile.uid, "Change Live Label") { p in p.padKeys(); p.keys[index].bind = v.isEmpty ? nil : v }
                     })) {
                         Text("None").tag("")
                         Label("Mic state (MUTED / MIC ON)", systemImage: "mic").tag("mic")
@@ -240,12 +240,13 @@ struct KeySettings: View {
                     }
                     Toggle("Hold key + turn knob to scrub", isOn: Binding(get: { key.hold != nil }, set: { on in
                         editor.edit(profile.uid, on ? "Add Hold" : "Remove Hold") { p in
+                            p.padKeys()
                             p.keys[index].hold = on ? (p.keys[index].hold ?? Hold(name: String(p.keys[index].label.prefix(Limits.holdName)).uppercased())) : nil
                         }
                     }))
                     if key.hold != nil {
                         LimitedTextField(title: "Scrub name", text: Binding(get: { key.hold?.name ?? "" }, set: { v in
-                            editor.edit(profile.uid, "Change Hold Name", coalesce: "k\(index).holdname") { p in p.keys[index].hold?.name = v }
+                            editor.edit(profile.uid, "Change Hold Name", coalesce: "k\(index).holdname") { p in p.padKeys(); p.keys[index].hold?.name = v }
                         }), limit: Limits.holdName, uppercase: true)
                         ActionEditor(action: holdBinding(\.left), title: "Hold + turn left", showsAdvanced: false)
                         ActionEditor(action: holdBinding(\.right), title: "Hold + turn right", showsAdvanced: false)

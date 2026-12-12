@@ -27,7 +27,7 @@ struct EditorSidebar: View {
                 }
             }
             Section("Pad") {
-                DeviceSidebarRow().tag(SidebarItem.device)
+                DeviceSidebarRow(link: link).tag(SidebarItem.device)
             }
             Section("Settings") {
                 ForEach(SettingsPage.allCases) { p in
@@ -176,8 +176,10 @@ struct ProfileRow: View {
     }
 }
 
+/// Takes the link explicitly: sidebar rows are table-backed and hosted separately, the same
+/// place a missing @EnvironmentObject crashed the app before (see SetupProfilePicker).
 struct DeviceSidebarRow: View {
-    @EnvironmentObject var link: DeviceLink
+    @ObservedObject var link: DeviceLink
     var body: some View {
         HStack {
             Label("Pad & Sync", systemImage: "dial.medium")

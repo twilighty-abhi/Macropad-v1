@@ -119,7 +119,7 @@ enum Install {
         guard SMAppService.mainApp.status != .enabled else { return }
         do { try SMAppService.mainApp.register() } catch {
             if ProcessInfo.processInfo.environment["CUTPAD_DEBUG"] != nil {
-                FileHandle.standardError.write("login item: \(error.localizedDescription)\n".data(using: .utf8)!)
+                try? FileHandle.standardError.write(contentsOf: Data("login item: \(error.localizedDescription)\n".utf8))
             }
         }
     }

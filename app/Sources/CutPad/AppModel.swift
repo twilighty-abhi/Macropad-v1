@@ -487,7 +487,7 @@ final class AppModel: ObservableObject {
             return await HostActionRunner.run(action: name, arg: arg, meeting: meeting)
         case .multi(let steps, let delay):
             for (i, s) in steps.enumerated() {
-                if i > 0, let d = delay, d > 0 { try? await Task.sleep(nanoseconds: UInt64(d) * 1_000_000) }
+                if i > 0, let d = delay, d > 0 { try? await Task.sleep(nanoseconds: UInt64(min(d, 10_000)) * 1_000_000) }   // capped: a huge value would overflow
                 if let e = await execute(s) { return e }
             }
             return nil

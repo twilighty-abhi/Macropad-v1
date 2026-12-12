@@ -302,7 +302,7 @@ final class ControlMethods {
         let slot = try p.slot("slot")
         let prof = store.doc.profiles[i]
         switch slot {
-        case .key(let k): return Self.slotJSON(prof.keys[k])
+        case .key(let k): return Self.slotJSON(k < prof.keys.count ? prof.keys[k] : Key())
         case .knob: return Self.slotJSON(prof.knob)
         }
     }
@@ -340,6 +340,7 @@ final class ControlMethods {
             if toast == nil, label == nil, presetID == nil, keyRaw == nil {
                 throw ControlError.bad("give preset, key, label or toast")
             }
+            d.profiles[i].padKeys()
             let old = d.profiles[i].keys[k]
             var key = old
             var textGiven = (label: false, toast: false)
@@ -389,7 +390,7 @@ final class ControlMethods {
         let i = try index(of: try p.string("profile"))
         var d = store.doc
         switch try p.slot("slot") {
-        case .key(let k): d.profiles[i].keys[k] = Key()
+        case .key(let k): d.profiles[i].padKeys(); d.profiles[i].keys[k] = Key()
         case .knob: d.profiles[i].knob = Knob(label: "", turn: Turn(), press: .none)
         }
         try commit("slots.clear", d)
@@ -402,6 +403,7 @@ final class ControlMethods {
             throw ControlError.bad("slots.swap takes key slots 1–6 only")
         }
         var d = store.doc
+        d.profiles[i].padKeys()
         d.profiles[i].keys.swapAt(a, b)
         try commit("slots.swap", d)
         return ["swapped": true]

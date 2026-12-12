@@ -96,7 +96,7 @@ struct MainWindow: View {
                 .help("New profile…")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            SyncPill()
+            SyncPill(model: model, sync: model.sync, store: model.store)
             Toggle(isOn: $pressToSelect) {
                 Label("Select by pressing on pad", systemImage: "hand.point.up.left")
             }
@@ -138,10 +138,13 @@ struct MainWindow: View {
 }
 
 /// Toolbar: "Apply to Pad" while changes wait (auto-sync is off by default), else a status pill.
+/// Takes its objects explicitly: toolbar items are hosted outside the window's view tree
+/// (and inside an NSMenu when the toolbar overflows), where environment objects can be
+/// missing; reading a missing @EnvironmentObject crashes the app.
 struct SyncPill: View {
-    @EnvironmentObject var model: AppModel
-    @EnvironmentObject var sync: DeviceSync
-    @EnvironmentObject var store: ProfileStore
+    @ObservedObject var model: AppModel
+    @ObservedObject var sync: DeviceSync
+    @ObservedObject var store: ProfileStore
 
     var body: some View {
         if applyReady {

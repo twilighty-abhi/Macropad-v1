@@ -350,6 +350,9 @@ struct Profile: Codable, Hashable, Identifiable {
 
     init(id: String, name: String) { self.id = id; self.name = name }
 
+    /// Makes sure keys 0...5 exist before one is written by index.
+    mutating func padKeys() { while keys.count < 6 { keys.append(Key()) } }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -359,6 +362,9 @@ struct Profile: Codable, Hashable, Identifiable {
         onEnter = try c.decodeIfPresent(Action.self, forKey: .onEnter)
         knob = try c.decodeIfPresent(Knob.self, forKey: .knob) ?? Knob()
         keys = try c.decodeIfPresent([Key].self, forKey: .keys) ?? []
+        // Everything indexes keys 0...5 (editor, control API, pad), so a hand-edited or
+        // pad-side file with fewer keys is padded here instead of trapping later.
+        while keys.count < 6 { keys.append(Key()) }
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         picker = try c.decodeIfPresent(String.self, forKey: .picker) ?? "auto"
     }
