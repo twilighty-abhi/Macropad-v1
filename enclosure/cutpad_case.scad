@@ -17,7 +17,7 @@
 // the front edge. World Y=0 is the front edge of the case, the floor is at Z=0.
 
 /* [What to render] */
-part = "preview"; // [preview, exploded, cutaway, parts, top, bottom, knob, knobs, oled_test]
+part = "preview"; // [preview, exploded, cutaway, parts, top, bottom, knob, knob_fit, knobs, oled_test]
 cut_x = 21;        // section position for "cutaway"
 
 /* [Faceplate style] */
@@ -68,7 +68,14 @@ knob_h      = 15;
 knob_well_clear = 2;  // radial gap between knob and its well
 shaft_d     = 6.1;    // EC11 D-shaft (6 mm, flat at 4.5 mm)
 shaft_flat  = 4.6;
-shaft_depth = 11;
+shaft_depth = 11;     // bore depth above the skirt (the shaft tip stops here)
+// Skirt: extra length added under the knob so it reaches down to the faceplate and hides the
+// nut and the threaded bushing. The knob gets this much taller and the bore this much deeper,
+// so the top of the knob stays where it was and only the bottom comes down.
+knob_skirt  = 0;      // how much longer the knob is at the bottom
+knob_gap    = 1;      // gap left between the knob and the faceplate (for previews)
+skirt_bore_d = 14.5;  // hollow under the skirt: clears the nut (and a washer) if it sits on top
+bush_bore_d  = 9;     // above that, room for the threaded bushing
 knob_style  = "fluted"; // [fluted, knurled, jog, jog_low, jog_big, jog_band, jog_rim, jog_cone, skirted, faceted, ringed]
 lineup      = ["fluted", "knurled", "jog", "skirted", "faceted", "ringed"]; // for part="knobs"
 
@@ -281,9 +288,9 @@ module xiao_cradle() {
 // faceted: 12 flat facets, easy to grip and print
 // ringed:  smooth with three grip rings
 module knob(style = knob_style) {
-    bore = style == "jog_low" ? 8.5 : shaft_depth;   // keep 2.5 mm of top on the low knob
+    bore = (style == "jog_low" ? 8.5 : shaft_depth) + knob_skirt;   // keep 2.5 mm of top on the low knob
     difference() {
-        knob_body(style);
+        knob_body(style, knob_h + knob_skirt);
         // D-shaft bore from the bottom
         translate([0, 0, -eps]) intersection() {
             cylinder(d = shaft_d, h = bore + eps, $fn = 48);
@@ -292,12 +299,17 @@ module knob(style = knob_style) {
         // well style only: room for the nut and washer, which sit on the plate under the knob.
         // (Floating style keeps the nut in a pocket in the top, so the knob's underside is flat.)
         if (top_style != "floating") translate([0, 0, -eps]) cylinder(d = 14, h = 3);
-        // room for the threaded bushing, which can stand up to ~2 mm above the nut
-        else translate([0, 0, -eps]) cylinder(d = 9, h = 3);
+        // skirt: a wide hollow that hangs over the nut and bushing down to the faceplate,
+        // then room for the threaded bushing, which can stand up to ~2 mm above the nut
+        else {
+            if (knob_skirt > 0) translate([0, 0, -eps]) cylinder(d = skirt_bore_d, h = knob_skirt + 0.5 + eps, $fn = 72);
+            translate([0, 0, -eps]) cylinder(d = bush_bore_d, h = knob_skirt + 3, $fn = 48);
+        }
     }
 }
 
-module knob_body(style) {
+module knob_body(style, total_h) {
+    knob_h = total_h;   // total height, skirt included
     r = knob_d / 2;
     module capped(d, h, c = 1.5, fn = 96) {
         cylinder(d = d, h = h - c, $fn = fn);
@@ -308,7 +320,7 @@ module knob_body(style) {
         for (a = [0 : 360 / 24 : 359], tw = [-50, 50]) rotate(a)
             linear_extrude(knob_h - 2, twist = tw, slices = 24, $fn = 8) translate([r, 0]) rotate(45) square(1.6, center = true);
     } else if (style == "jog") jog();
-    else if (style == "jog_low") jog(h = 11, dish = 0.9, dimple_r = 5, ring = false);
+    else if (style == "jog_low") jog(h = 11 + knob_skirt, dish = 0.9, dimple_r = 5, ring = false);
     else if (style == "jog_big") jog(d = 36, dimple_r = 6);
     else if (style == "jog_band") difference() {
         jog(ring = false);
@@ -358,7 +370,7 @@ module knob_body(style) {
 }
 
 // Jog wheel: smooth sides, shallow dish over the top, finger dimple near the rim
-module jog(d = knob_d, h = knob_h, dish = 1.2, dimple_r = 5.5, ring = true) {
+module jog(d = knob_d, h = knob_h + knob_skirt, dish = 1.2, dimple_r = 5.5, ring = true) {
     r = d / 2;
     difference() {
         union() {
@@ -375,7 +387,18 @@ module jog(d = knob_d, h = knob_h, dish = 1.2, dimple_r = 5.5, ring = true) {
 // upside down), the others top-down so the top comes out smooth.
 module knob_print() {
     if (len(knob_style) >= 3 && knob_style[0] == "j" && knob_style[1] == "o" && knob_style[2] == "g") knob();
-    else translate([0, 0, knob_h]) rotate([180, 0, 0]) knob();
+    else translate([0, 0, knob_h + knob_skirt]) rotate([180, 0, 0]) knob();
+}
+
+// Shaft fit test: a short collar with the same D bore, so the fit can be checked quickly
+module knob_fit() {
+    difference() {
+        cylinder(d = 12, h = 6, $fn = 48);
+        translate([0, 0, -eps]) intersection() {
+            cylinder(d = shaft_d, h = 6 + 2 * eps, $fn = 48);
+            translate([-shaft_d / 2, -shaft_d / 2, 0]) cube([shaft_flat, shaft_d, 6 + 2 * eps]);
+        }
+    }
 }
 
 // All knob styles side by side, for renders
@@ -397,7 +420,7 @@ module dummies(plate = true, xiao = true) {
         color("#123") translate([oled_x, oled_y, surf_z - oled_glass_t - 1.6]) linear_extrude(1.6) square([27.3, 27.8], center = true);
         color("#0af") translate([oled_x, oled_y + oled_glass_dy, surf_z - oled_glass_t]) linear_extrude(oled_glass_t) square([26.7, 19.3], center = true);
         color("#888") translate([enc_x, enc_y, enc_mount_z - 6.5]) linear_extrude(6.5) square([12, 12.5], center = true);
-        color("#444") translate([enc_x, enc_y, top_style == "floating" ? top_t + 1 : skin + 2.5]) knob();
+        color("#444") translate([enc_x, enc_y, top_style == "floating" ? top_t + knob_gap : skin + 2.5]) knob();
     }
     if (xiao) color("#2a6") translate([0, depth_world - wall - xiao_l / 2 - 0.2, floor_t + xiao_standoff])
         linear_extrude(1) square([17.5, 21], center = true);
@@ -433,6 +456,7 @@ else if (part == "parts") {   // all printable parts laid out
 }
 else if (part == "bottom") bottom_part();
 else if (part == "knob") knob_print();
+else if (part == "knob_fit") knob_fit();   // 5-minute test of the shaft bore only
 else if (part == "exploded") {
     color(shell_color) bottom_part();
     color(top_color) translate([0, 0, 35]) on_plate() top_part();

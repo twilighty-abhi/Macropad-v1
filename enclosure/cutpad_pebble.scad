@@ -12,5 +12,11 @@ oled_x     = 19;     // screen moved 2 mm in so its pocket clears the back-right
 tilt       = 18;     // steep, faces the user
 front_h    = 11;     // lower front edge
 knob_style = "jog";
+// Knob fit, after the first print (2026-12-12): the bore was too tight and the knob stood
+// ~4 mm off the faceplate with the nut and thread showing.
+shaft_d    = 6.3;    // was 6.1: looser D bore
+shaft_flat = 4.8;    // was 4.6
+knob_skirt = 3.4;    // knob 3.4 mm longer at the bottom: leaves ~0.6 mm above the faceplate
+knob_gap   = 0.6;
 top_color   = "#f2f2f0";
 shell_color = "#f2f2f0";
