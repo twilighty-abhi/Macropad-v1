@@ -502,6 +502,13 @@ enum SelfTest {
         // RUN host shell.
         let marker = tmp.appendingPathComponent("ran-\(UUID().uuidString)")
         let action = Action.host("shell", arg: "touch '\(marker.path)'")
+        // A script action the Mac's profiles don't have is refused…
+        let refusedMarker = tmp.appendingPathComponent("refused-\(UUID().uuidString)")
+        dev.send("RUN \(ProfileCoding.compactAction(.host("shell", arg: "touch '\(refusedMarker.path)'")))")
+        check(await waitUntil(2) { link.console.entries.contains { $0.text.contains("RUN refused") } }
+              && !FileManager.default.fileExists(atPath: refusedMarker.path), "RUN refuses an unknown shell action")
+        // …and runs once it is on a key.
+        if let i = store.doc.profiles.firstIndex(where: { $0.id == "desktop" }) { store.doc.profiles[i].keys[5].tap = action }
         dev.send("RUN \(ProfileCoding.compactAction(action))")
         check(await waitUntil(10) { FileManager.default.fileExists(atPath: marker.path) }, "RUN host shell executes",
               model.lastRunResult ?? "")

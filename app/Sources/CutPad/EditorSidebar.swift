@@ -232,6 +232,7 @@ enum EditorTransfer {
         guard p.runModal() == .OK, let u = p.url else { return [] }
         do {
             let data = try Data(contentsOf: u)
+            guard ProfileTransferUI.confirmRiskyImport(data, fileName: u.lastPathComponent) else { return [] }
             var uids: [UUID] = []
             var failure: Error?
             editor.editDoc("Import Profiles") { store in

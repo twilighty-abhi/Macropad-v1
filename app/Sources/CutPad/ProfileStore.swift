@@ -141,8 +141,14 @@ final class ProfileStore: ObservableObject {
     func saveNow() {
         saveWork?.cancel(); saveWork = nil
         do {
-            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let fm = FileManager.default
+            let dir = fileURL.deletingLastPathComponent()
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try ProfileCoding.pretty(doc).write(to: fileURL, options: .atomic)
+            // Profiles can hold shell commands and personal URLs: owner-only, like the control
+            // socket. Backups and .bad copies are copies of this file and keep its mode.
+            try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
             dirty = false
             lastSaved = Date()
             if lastError?.hasPrefix("Save failed") == true { lastError = nil }

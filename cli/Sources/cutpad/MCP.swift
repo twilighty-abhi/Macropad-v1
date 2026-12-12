@@ -21,6 +21,11 @@ final class MCPServer {
 
     init() { tools = makeTools() }
 
+    /// Tools that can put a shell / AppleScript action on a key. They are flagged destructive
+    /// so MCP clients ask before running them instead of auto-approving.
+    static let canWriteScripts: Set<String> = ["cutpad_create_profile", "cutpad_update_profile", "cutpad_set_key",
+                                               "cutpad_set_knob", "cutpad_import"]
+
     // MARK: Loop
 
     func run() {
@@ -78,7 +83,7 @@ final class MCPServer {
                 .object([("name", JSON(t.name)), ("title", JSON(t.title)), ("description", JSON(t.description)),
                          ("inputSchema", t.schema),
                          ("annotations", .object([("title", JSON(t.title)), ("readOnlyHint", JSON(t.readOnly)),
-                                                  ("destructiveHint", JSON(t.destructive)), ("openWorldHint", false)]))])
+                                                  ("destructiveHint", JSON(t.destructive || MCPServer.canWriteScripts.contains(t.name))), ("openWorldHint", false)]))])
             }))]))
         case "tools/call":
             guard let name = params["name"]?.string else { return err(-32602, "missing tool name") }

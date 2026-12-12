@@ -420,6 +420,15 @@ final class AppModel: ObservableObject {
     private func run(_ action: Action, raw: String) {
         Task { @MainActor in
             let err = await execute(action)
+        // The pad sends the action itself, so a board that isn't ours, or a pad whose drive
+        // was edited on another computer, could ask for any command. Script actions only run
+        // when the same command is in this Mac's own profiles.
+        let known = Self.scriptActions(in: store.doc)
+        if let bad = Self.scriptActions(in: action).first(where: { !known.contains(ScriptAction(action: $0.0, arg: $0.1)) }) {
+            link.append(.error, "RUN refused: \(bad.0) action isn't in this Mac's profiles")
+            link.toast("REFUSED")
+            return
+        }
             if let err {
                 lastRunResult = "Failed: \(err)"
                 link.append(.error, "RUN failed: \(err)")
@@ -435,6 +444,30 @@ final class AppModel: ObservableObject {
 
     /// Toast confirming the new state after a mic/meeting host action (the pad already showed
     /// the key's own toast on press; this replaces it with the outcome).
+    /// Host actions that run code ("shell", "applescript"), as (action, arg) pairs.
+    static let scriptHostActions: Set<String> = ["shell", "applescript"]
+    struct ScriptAction: Hashable { let action: String; let arg: String }
+
+    static func scriptActions(in a: Action?) -> [(String, String)] {
+        switch a {
+        case .host(let h, let arg)? where scriptHostActions.contains(h): return [(h, arg ?? "")]
+        case .multi(let steps, _)?: return steps.flatMap { scriptActions(in: $0) }
+        default: return []
+        }
+    }
+
+    static func scriptActions(in doc: ProfilesDoc) -> Set<ScriptAction> {
+        var out = Set<ScriptAction>()
+        func add(_ a: Action?) { for (h, arg) in scriptActions(in: a) { out.insert(ScriptAction(action: h, arg: arg)) } }
+        for p in doc.profiles {
+            add(p.onEnter)
+            add(p.knob.turn.left); add(p.knob.turn.right); add(p.knob.turn.fastLeft); add(p.knob.turn.fastRight)
+            add(p.knob.press); add(p.knob.doublePress)
+            for k in p.keys { add(k.tap); add(k.double); add(k.hold?.left); add(k.hold?.right) }
+        }
+        return out
+    }
+
     func resultToast(_ hostAction: String) -> String? {
         if lastFallbackAction == hostAction {
             // Typed the site's shortcut; without the extension the new state is unknown,

@@ -178,6 +178,56 @@ enum ProfileTransferUI {
         export(store.doc.profiles.map(\.uid), from: store)
     }
 
+    /// Actions in a profiles file that run code or launch something on this Mac: shell and
+    /// AppleScript commands, and URLs that aren't plain web links. A shared file can hide
+    /// `curl … | sh` behind a harmless label, so imports list these and ask first.
+    static func riskyActions(in data: Data) -> [String] {
+        guard let d = try? ProfileCoding.decode(data) else { return [] }
+        var out: [String] = []
+        func scan(_ a: Action?, _ whereText: String) {
+            switch a {
+            case .host(let h, let arg)?:
+                let v = (arg ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if h == "shell" || h == "applescript" {
+                    out.append("\(whereText): \(h == "shell" ? "shell" : "AppleScript") “\(v.prefix(200))”")
+                } else if h == "open_url", let scheme = URL(string: v)?.scheme?.lowercased(),
+                          !["http", "https", "mailto"].contains(scheme) {
+                    out.append("\(whereText): opens “\(v.prefix(200))”")
+                }
+            case .multi(let steps, _)?: steps.forEach { scan($0, whereText) }
+            default: break
+            }
+        }
+        for p in d.profiles {
+            scan(p.onEnter, "\(p.name) on enter")
+            for (n, a) in [("knob left", p.knob.turn.left), ("knob right", p.knob.turn.right), ("knob press", p.knob.press)] { scan(a, "\(p.name) \(n)") }
+            scan(p.knob.turn.fastLeft, "\(p.name) knob fast left"); scan(p.knob.turn.fastRight, "\(p.name) knob fast right")
+            scan(p.knob.doublePress, "\(p.name) knob double-press")
+            for (i, k) in p.keys.enumerated() {
+                let n = "\(p.name) B\(i + 1)" + (k.label.isEmpty ? "" : " (\(k.label))")
+                scan(k.tap, n); scan(k.double, n + " double"); scan(k.hold?.left, n + " hold"); scan(k.hold?.right, n + " hold")
+            }
+        }
+        return out
+    }
+
+    /// Asks before importing a file whose actions run commands. True = go ahead.
+    @MainActor
+    static func confirmRiskyImport(_ data: Data, fileName: String) -> Bool {
+        let risky = riskyActions(in: data)
+        guard !risky.isEmpty else { return true }
+        let a = NSAlert()
+        a.alertStyle = .warning
+        a.messageText = "“\(fileName)” has actions that run commands on this Mac"
+        a.informativeText = "Only import it if you trust where it came from. These run when you press the key:\n\n"
+            + risky.prefix(12).joined(separator: "\n")
+            + (risky.count > 12 ? "\n…and \(risky.count - 12) more" : "")
+        a.addButton(withTitle: "Cancel")
+        a.addButton(withTitle: "Import Anyway")
+        NSApp.activate(ignoringOtherApps: true)
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
     /// Open panel; imports every chosen file. Returns the new profiles' uids.
     @discardableResult
     static func importFiles(into store: ProfileStore) -> [UUID] {
@@ -194,6 +244,7 @@ enum ProfileTransferUI {
         for url in panel.urls {
             do {
                 let data = try Data(contentsOf: url)
+                guard confirmRiskyImport(data, fileName: url.lastPathComponent) else { continue }
                 all += try store.importData(data)
             } catch {
                 failed.append("\(url.lastPathComponent): \(error.localizedDescription)")
