@@ -484,7 +484,7 @@ enum SelfTest {
         check(await waitUntil(2) { dev.lines.contains { $0.hasPrefix("STATE 0 ") } }, "mic bind STATE pushed")
         check(dev.lines.contains("UNPIN"), "no meeting → UNPIN sent on hello")
         check(await waitUntil(5) { dev.lines.filter { $0.hasPrefix("APP ") }.count >= 3 },
-              "APP sent on connect + 2 s heartbeat", "\(dev.lines.filter { $0.hasPrefix("APP") })")
+              "APP sent on connect + 4 s heartbeat", "\(dev.lines.filter { $0.hasPrefix("APP") })")
 
         // Clock bind: switch to a profile whose key 3 is a clock (edit locally).
         if let i = store.doc.profiles.firstIndex(where: { $0.id == "desktop" }) {

@@ -122,17 +122,19 @@ final class AppModel: ObservableObject {
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
                      NSWorkspace.didRenameVolumeNotification] {
             volumeObservers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refreshSync() }
+                MainActor.assumeIsolated { self?.refreshSyncInBackground() }
             })
         }
         menuObserver = NotificationCenter.default.addObserver(
             forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshSync() }
+            MainActor.assumeIsolated { self?.refreshSyncInBackground() }
         }
     }
 
     func refreshSync() { sync.refresh(doc: store.doc) }
+    /// Same, with the drive read and compare off the main thread (menu opens, timers, mounts).
+    func refreshSyncInBackground() { sync.refreshInBackground(doc: store.doc) }
 
     /// The editor window opened or closed.
     func setWindowOpen(_ open: Bool) {
@@ -143,7 +145,7 @@ final class AppModel: ObservableObject {
             refreshSync()
             clockText = Self.clockString()
             let t = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refreshSync() }
+                MainActor.assumeIsolated { self?.refreshSyncInBackground() }
             }
             t.tolerance = 0.5
             RunLoop.main.add(t, forMode: .common)
@@ -418,8 +420,6 @@ final class AppModel: ObservableObject {
     private var lastFallbackAction: String?
 
     private func run(_ action: Action, raw: String) {
-        Task { @MainActor in
-            let err = await execute(action)
         // The pad sends the action itself, so a board that isn't ours, or a pad whose drive
         // was edited on another computer, could ask for any command. Script actions only run
         // when the same command is in this Mac's own profiles.
@@ -429,6 +429,8 @@ final class AppModel: ObservableObject {
             link.toast("REFUSED")
             return
         }
+        Task { @MainActor in
+            let err = await execute(action)
             if let err {
                 lastRunResult = "Failed: \(err)"
                 link.append(.error, "RUN failed: \(err)")
@@ -442,8 +444,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Toast confirming the new state after a mic/meeting host action (the pad already showed
-    /// the key's own toast on press; this replaces it with the outcome).
     /// Host actions that run code ("shell", "applescript"), as (action, arg) pairs.
     static let scriptHostActions: Set<String> = ["shell", "applescript"]
     struct ScriptAction: Hashable { let action: String; let arg: String }
@@ -468,6 +468,8 @@ final class AppModel: ObservableObject {
         return out
     }
 
+    /// Toast confirming the new state after a mic/meeting host action (the pad already showed
+    /// the key's own toast on press; this replaces it with the outcome).
     func resultToast(_ hostAction: String) -> String? {
         if lastFallbackAction == hostAction {
             // Typed the site's shortcut; without the extension the new state is unknown,

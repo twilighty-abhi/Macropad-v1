@@ -3,6 +3,7 @@
 // its hello; spec/SPEC.md §3), else by writing to the mounted CIRCUITPY drive.
 // The pad gets `doc.padDoc`: only enabled profiles. Every comparison here uses that copy,
 // so a pad without the Mac's disabled profiles is in sync.
+import AppKit
 import Foundation
 
 @MainActor
@@ -42,31 +43,105 @@ final class DeviceSync: ObservableObject {
 
     let driveOverride: URL?
 
+    /// The CIRCUITPY drive found by the last scan: `.none` = not scanned since the last
+    /// mount/unmount/rename, `.some(nil)` = no drive. Scans run on `ioQueue`, never on main.
+    private var driveCache: URL??
+    private var scanGeneration = 0
+    private var scanning = false
+    /// Bumped by every refresh, so a slower background refresh never overwrites a newer result.
+    private var refreshGeneration = 0
+    /// The doc of the last refresh, to re-check when a scan finds (or loses) the drive.
+    private var lastDoc: ProfilesDoc?
+    private let ioQueue = DispatchQueue(label: "cutpad.drive", qos: .utility)
+    private let volumeObservers = ObserverBag(NSWorkspace.shared.notificationCenter)
+
     init(driveOverride: URL? = ProcessInfo.processInfo.environment["CUTPAD_DRIVE"]
             .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }) {
         self.driveOverride = driveOverride
+        if driveOverride == nil { watchVolumes() }
     }
 
-    static let fileName = "profiles.json"
+    nonisolated static let fileName = "profiles.json"
 
-    /// The mounted volume whose boot_out.txt mentions CircuitPython.
-    static func findDrive() -> URL? {
+    private func watchVolumes() {
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
+                     NSWorkspace.didRenameVolumeNotification] {
+            volumeObservers.add(name) { [weak self] note in
+                let vol = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
+                MainActor.assumeIsolated { self?.volumesChanged(name, vol) }
+            }
+        }
+    }
+
+    private func volumesChanged(_ name: Notification.Name, _ vol: URL?) {
+        if name == NSWorkspace.didUnmountNotification, case let cached?? = driveCache, let vol {
+            // Another volume went away: the cached drive still stands. Ours: known gone, no scan.
+            guard vol.standardizedFileURL == cached.standardizedFileURL else { return }
+            driveCache = .some(nil)
+            scanGeneration += 1
+            recheck()
+            return
+        }
+        driveCache = nil
+        scanGeneration += 1
+        scanDrive()
+    }
+
+    /// Finds the drive on `ioQueue` and publishes it on main (then re-checks the copy on it).
+    private func scanDrive() {
+        guard !scanning else { return }
+        scanning = true
+        let gen = scanGeneration
+        ioQueue.async { [weak self] in
+            let found = Self.findDrive()
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.scanning = false
+                    // A mount/unmount arrived meanwhile: scan again for the newer state.
+                    guard gen == self.scanGeneration else { self.scanDrive(); return }
+                    self.driveCache = .some(found)
+                    self.recheck()
+                }
+            }
+        }
+    }
+
+    private func recheck() {
+        if let doc = lastDoc { refreshInBackground(doc: doc) } else { setDrive(locateDrive()) }
+    }
+
+    /// The local, removable volume whose boot_out.txt mentions CircuitPython. Volume names and
+    /// flags come from resource keys, so only candidate drives are read (never network or
+    /// internal disks). Does file I/O: call it off the main thread.
+    nonisolated static func findDrive() -> URL? {
         let fm = FileManager.default
-        let vols = fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
-        let ordered = vols.sorted { a, b in (a.lastPathComponent == "CIRCUITPY") && b.lastPathComponent != "CIRCUITPY" }
-        for v in ordered {
-            let boot = v.appendingPathComponent("boot_out.txt")
+        let keys: [URLResourceKey] = [.volumeIsLocalKey, .volumeIsRemovableKey, .volumeIsEjectableKey, .volumeNameKey]
+        let vols = fm.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
+        var candidates: [(url: URL, named: Bool)] = []
+        for v in vols {
+            guard let r = try? v.resourceValues(forKeys: Set(keys)), r.volumeIsLocal == true,
+                  r.volumeIsRemovable == true || r.volumeIsEjectable == true else { continue }
+            candidates.append((v, (r.volumeName ?? v.lastPathComponent) == "CIRCUITPY"))
+        }
+        // CIRCUITPY first (the usual name); a renamed drive is still found by its boot_out.txt.
+        for c in candidates.sorted(by: { $0.named && !$1.named }) {
+            let boot = c.url.appendingPathComponent("boot_out.txt")
             if let d = try? Data(contentsOf: boot), let s = String(data: d.prefix(4096), encoding: .utf8),
                s.contains("CircuitPython") {
-                return v
+                return c.url
             }
         }
         return nil
     }
 
+    /// The drive, from the cache (no volume scan on main). Not scanned yet: starts a background
+    /// scan and answers nil until it publishes.
     func locateDrive() -> URL? {
         if let o = driveOverride { return FileManager.default.fileExists(atPath: o.path) ? o : nil }
-        return Self.findDrive()
+        if let cached = driveCache { return cached }
+        scanDrive()
+        return driveURL
     }
 
     /// Profiles go over the serial port: the pad said `FS` (its drive is hidden) and no drive is mounted.
@@ -92,26 +167,55 @@ final class DeviceSync: ObservableObject {
     }
 
     /// Re-checks the drive and compares the device copy with `doc` (its enabled profiles).
+    /// Synchronous (callers read `state` right after); the drive comes from the cache, so this
+    /// reads at most profiles.json. Periodic checks should use `refreshInBackground`.
     func refresh(doc: ProfilesDoc) {
-        // Assign only on change: every @Published write invalidates the views observing this.
+        lastDoc = doc
+        refreshGeneration += 1
         let drive = locateDrive()
-        setDrive(drive)
+        apply(drive: drive, Self.evaluate(drive: drive, serial: viaSerial ? serialCopy : nil, doc: doc))
+    }
+
+    /// Like `refresh`, but reads the drive's copy, encodes and compares on a background queue,
+    /// publishing on main (for the menu-open / 3 s editor checks and mount events).
+    func refreshInBackground(doc: ProfilesDoc) {
+        lastDoc = doc
+        refreshGeneration += 1
+        let gen = refreshGeneration
+        let drive = locateDrive(), serial = viaSerial ? serialCopy : nil
+        let snapshot = DocSnapshot(doc: doc)   // a value copy, safe to hand to the queue
+        ioQueue.async { [weak self] in
+            let r = Self.evaluate(drive: drive, serial: serial, doc: snapshot.doc)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, gen == self.refreshGeneration else { return }   // a newer refresh won
+                    self.apply(drive: drive, r)
+                }
+            }
+        }
+    }
+
+    /// Reachable + state for a drive (its profiles.json) or the serial copy. No main-actor state.
+    nonisolated private static func evaluate(drive: URL?, serial: SerialCopy?, doc: ProfilesDoc) -> (reachable: Bool, state: State) {
         let onDevice: Data
         if let drive {
-            setReachable(true)
-            guard let d = try? Data(contentsOf: drive.appendingPathComponent(Self.fileName)) else { setState(.missing); return }
+            guard let d = try? Data(contentsOf: drive.appendingPathComponent(fileName)) else { return (true, .missing) }
             onDevice = d
-        } else if viaSerial, let copy = serialCopy {
-            setReachable(true)
-            guard case .data(let d) = copy else { setState(.missing); return }
+        } else if let serial {
+            guard case .data(let d) = serial else { return (true, .missing) }
             onDevice = d
         } else {
-            setReachable(false)
-            setState(.noDrive)
-            return
+            return (false, .noDrive)
         }
-        guard let local = try? ProfileCoding.compact(doc.padDoc) else { setState(.error("Encode failed")); return }
-        setState(Self.same(onDevice, local) ? .inSync : .differs)
+        guard let local = try? ProfileCoding.compact(doc.padDoc) else { return (true, .error("Encode failed")) }
+        return (true, same(onDevice, local) ? .inSync : .differs)
+    }
+
+    private func apply(drive: URL?, _ r: (reachable: Bool, state: State)) {
+        // Assign only on change: every @Published write invalidates the views observing this.
+        setDrive(drive)
+        setReachable(r.reachable)
+        setState(r.state)
     }
 
     private func setDrive(_ u: URL?) { if driveURL != u { driveURL = u } }
@@ -121,7 +225,7 @@ final class DeviceSync: ObservableObject {
     /// Same bytes, or the device copy decodes to the same content (e.g. written by another tool).
     /// `localCompact` is the compact pad copy (`padDoc`); disabled profiles in the device file
     /// are ignored, as the firmware ignores them.
-    static func same(_ onDevice: Data, _ localCompact: Data) -> Bool {
+    nonisolated static func same(_ onDevice: Data, _ localCompact: Data) -> Bool {
         if onDevice == localCompact { return true }
         guard let d = try? ProfileCoding.decode(onDevice), let c = try? ProfileCoding.compact(d.padDoc) else { return false }
         return c == localCompact
@@ -146,8 +250,9 @@ final class DeviceSync: ObservableObject {
     /// Returns where it went. Throws on failure.
     @discardableResult
     func sync(doc: ProfilesDoc) throws -> String {
-        if locateDrive() == nil, viaSerial, let link { return try syncSerial(doc: doc, link: link) }
-        guard let drive = locateDrive() else { throw SyncError("The pad isn't connected") }
+        let drive = locateDrive()
+        if drive == nil, viaSerial, let link { return try syncSerial(doc: doc, link: link) }
+        guard let drive else { throw SyncError("The pad isn't connected") }
         syncing = true
         defer { syncing = false }
         let data = try ProfileCoding.compact(doc.padDoc)
@@ -183,8 +288,9 @@ final class DeviceSync: ObservableObject {
         }
         syncing = true
         do { try link.putFile(data) } catch { syncing = false; throw error }
-        // Optimistic: the pad now holds `data`. An `ERR PUT` (putFinished) or the copy it sends
-        // after reloading (GET on hello) corrects this.
+        // Optimistic: the pad now holds `data`. An `ERR PUT` or a failed write (both reach
+        // putFinished via the link's onPut) or the copy it sends after reloading (GET on hello)
+        // corrects this.
         serialCopy = .data(data)
         lastSync = Date()
         refresh(doc: doc)
@@ -211,3 +317,17 @@ struct SyncError: LocalizedError {
     init(_ m: String) { message = m }
     var errorDescription: String? { message }
 }
+
+/// NotificationCenter observers removed when the owner goes away (deinit needs no actor).
+final class ObserverBag {
+    private let center: NotificationCenter
+    private var tokens: [NSObjectProtocol] = []
+    init(_ center: NotificationCenter) { self.center = center }
+    func add(_ name: Notification.Name, _ f: @escaping @Sendable (Notification) -> Void) {
+        tokens.append(center.addObserver(forName: name, object: nil, queue: .main, using: f))
+    }
+    deinit { tokens.forEach(center.removeObserver) }
+}
+
+/// ProfilesDoc is a plain value type (not marked Sendable); a copy is safe on another queue.
+private struct DocSnapshot: @unchecked Sendable { let doc: ProfilesDoc }
